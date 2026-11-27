@@ -95,6 +95,7 @@ class MediaController final : public DOMEventTargetHelper,
                        JS::Handle<JSObject*> aGivenProto) override;
   void GetSupportedKeys(nsTArray<MediaControlKey>& aRetVal) const;
   void GetMetadata(MediaMetadataInit& aMetadata, ErrorResult& aRv);
+  bool HasActiveMedia() const;
   IMPL_EVENT_HANDLER(activated);
   IMPL_EVENT_HANDLER(deactivated);
   IMPL_EVENT_HANDLER(audiblechange);
@@ -218,6 +219,7 @@ class MediaController final : public DOMEventTargetHelper,
 
   void HandlePositionStateChanged(const Maybe<PositionState>& aState);
   void HandleMetadataChanged(const MediaMetadataBase& aMetadata);
+  void HandlePotentiallyPlayingChanged(bool aIsPotentiallyPlaying);
 
   // This would register controller to the media control service that takes a
   // responsibility to manage all active controllers.
@@ -256,6 +258,7 @@ class MediaController final : public DOMEventTargetHelper,
   MediaEventListener mPlaybackChangedListener;
   MediaEventListener mPositionStateChangedListener;
   MediaEventListener mMetadataChangedListener;
+  MediaEventListener mPotentiallyPlayingChangedListener;
 
   MediaEventProducer<bool> mFullScreenChangedEvent;
   MediaEventProducer<bool> mPictureInPictureModeChangedEvent;

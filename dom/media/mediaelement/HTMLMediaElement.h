@@ -1485,6 +1485,11 @@ class HTMLMediaElement : public nsGenericHTMLElement,
   // process in order to keep its playing state correct.
   void NotifyMediaControlPlaybackStateChanged();
 
+  // Report to the chrome process whether this element is potentially playing
+  // (presenting media), regardless of its audibility. Used to drive tab UI
+  // that reflects whether any media is actually playing.
+  void UpdateMediaControlPotentiallyPlayingState();
+
   // Clear the timer when we want to continue listening to the media control
   // key events.
   void ClearStopMediaControlTimerIfNeeded();

@@ -703,6 +703,11 @@ tab-split-view-wrapper[dragtarget] {
       list-style-image: url("chrome://browser/skin/tabbrowser/tab-audio-muted-small.svg");
     }
 
+    &[muted]:not([activemedia]) {
+      border: 1px dashed currentColor;
+      border-radius: var(--border-radius-circle);
+    }
+
     &[activemedia-blocked] {
       list-style-image: url("chrome://browser/skin/tabbrowser/tab-audio-blocked-small.svg");
     }
@@ -794,6 +799,11 @@ tab-split-view-wrapper[dragtarget] {
 
       &[muted] {
         list-style-image: url("chrome://browser/skin/tabbrowser/tab-audio-muted-small.svg");
+      }
+
+      &[muted]:not([activemedia]) {
+        border: 1px dashed currentColor;
+        border-radius: var(--border-radius-circle);
       }
 
       &[activemedia-blocked] {
@@ -958,6 +968,23 @@ tab-split-view-wrapper[dragtarget] {
     --button-border-radius: var(--border-radius-small);
   }
 
+  /* Addtional styles for toolbarbutton */
+  appearance: none;
+  width: var(--button-size-icon-small);
+  height: var(--button-size-icon-small);
+  border-radius: var(--toolbarbutton-border-radius);
+  &:not([disabled]):hover {
+    background-color: var(--toolbarbutton-hover-background);
+    color: inherit;
+  }
+
+  /* When a tab is muted but nothing is actually playing, show a dashed border
+     around the mute button to indicate that the muting has no audible effect. */
+  &[muted]:not([activemedia]) {
+    box-sizing: border-box;
+    border: 1px dashed currentColor;
+  }
+
   @media not -moz-pref("sidebar.visibility", "expand-on-hover") {
     /* We need these rules to apply at all times when the sidebar.visibility
       pref is not set to "expand-on-hover" as opposed to when the "sidebar-expand-on-hover" attribute
@@ -969,16 +996,16 @@ tab-split-view-wrapper[dragtarget] {
         display: flex;
       }
 
-      &[soundplaying]::part(button) {
-        background-image: url("chrome://browser/skin/tabbrowser/tab-audio-playing-small.svg");
+      &[soundplaying] {
+        list-style-image: url("chrome://browser/skin/tabbrowser/tab-audio-playing-small.svg");
       }
 
-      &[muted]::part(button) {
-        background-image: url("chrome://browser/skin/tabbrowser/tab-audio-muted-small.svg");
+      &[muted] {
+        list-style-image: url("chrome://browser/skin/tabbrowser/tab-audio-muted-small.svg");
       }
 
-      &[activemedia-blocked]::part(button) {
-        background-image: url("chrome://browser/skin/tabbrowser/tab-audio-blocked-circle-12.svg");
+      &[activemedia-blocked] {
+        list-style-image: url("chrome://browser/skin/tabbrowser/tab-audio-blocked-circle-12.svg");
       }
     }
   }

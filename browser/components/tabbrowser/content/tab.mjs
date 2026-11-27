@@ -136,7 +136,7 @@ export class MozTabbrowserTab extends MozElements.MozTab {
       ".tab-content":
         "pinned,selected=visuallyselected,multiselected,titlechanged,attention",
       ".tab-icon-stack":
-        "sharing,pictureinpicture,crashed,busy,soundplaying,soundplaying-scheduledremoval,pinned,muted,blocked,selected=visuallyselected,activemedia-blocked",
+        "sharing,pictureinpicture,crashed,busy,soundplaying,soundplaying-scheduledremoval,pinned,muted,blocked,selected=visuallyselected,activemedia-blocked,activemedia",
       ".tab-throbber": "fadein,pinned,busy,progress,selected=visuallyselected",
       ".tab-icon-pending":
         "fadein,pinned,busy,progress,selected=visuallyselected,pendingicon",
@@ -144,9 +144,9 @@ export class MozTabbrowserTab extends MozElements.MozTab {
         "src=image,requestcontextid,fadein,pinned,selected=visuallyselected,busy,crashed,sharing,pictureinpicture,pending,discarded",
       ".tab-sharing-icon-overlay": "sharing,selected=visuallyselected,pinned",
       ".tab-icon-overlay":
-        "sharing,pictureinpicture,crashed,busy,soundplaying,soundplaying-scheduledremoval,pinned,muted,blocked,selected=visuallyselected,activemedia-blocked",
+        "sharing,pictureinpicture,crashed,busy,soundplaying,soundplaying-scheduledremoval,pinned,muted,blocked,selected=visuallyselected,activemedia-blocked,activemedia",
       ".tab-audio-button":
-        "crashed,soundplaying,soundplaying-scheduledremoval,pinned,muted,activemedia-blocked",
+        "crashed,soundplaying,soundplaying-scheduledremoval,pinned,muted,activemedia-blocked,activemedia",
       ".tab-label-container": "pinned,selected=visuallyselected,labeldirection",
       ".tab-label":
         "text=label,accesskey,fadein,pinned,selected=visuallyselected,attention",

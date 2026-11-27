@@ -479,6 +479,7 @@ class HTMLMediaElement::MediaControlKeyListener final
   }
 
   void Shutdown() {
+    NotifyPotentiallyPlayingStopped();
     StopIfNeeded();
     if (!mControlAgent) {
       return;
@@ -527,6 +528,58 @@ class HTMLMediaElement::MediaControlKeyListener final
       updater->SetIsInPictureInPictureMode(mOwnerBrowsingContextId,
                                            mIsPictureInPictureEnabled);
     }
+  }
+
+  // Report whether the owner is potentially playing (i.e. presenting media),
+  // regardless of its audibility. Unlike the playback/audible notifications
+  // above, this is not gated on the listener being started, because we want to
+  // know about silent/muted media too. The state is aggregated per browsing
+  // context in the parent process to drive tab UI.
+  void UpdatePotentiallyPlayingState() {
+    MOZ_ASSERT(NS_IsMainThread());
+    if (!Owner()) {
+      return;
+    }
+    const bool isPotentiallyPlaying = Owner()->IsPotentiallyPlaying();
+    BrowsingContext* currentBC = GetCurrentBrowsingContext();
+    const uint64_t currentBCId = currentBC ? currentBC->Id() : 0;
+    // If we previously reported "true" to a different browsing context (e.g. the
+    // media element was moved), clear that state first.
+    if (mIsPotentiallyPlaying &&
+        (!isPotentiallyPlaying || currentBCId != mPotentiallyPlayingBCId)) {
+      RefPtr<BrowsingContext> prevBC =
+          BrowsingContext::Get(mPotentiallyPlayingBCId);
+      if (RefPtr<IMediaInfoUpdater> updater =
+              ContentMediaAgent::Get(prevBC)) {
+        updater->NotifyMediaPotentiallyPlayingChanged(mPotentiallyPlayingBCId,
+                                                      false);
+      }
+      mIsPotentiallyPlaying = false;
+    }
+    if (isPotentiallyPlaying && !mIsPotentiallyPlaying && currentBC) {
+      if (RefPtr<IMediaInfoUpdater> updater =
+              ContentMediaAgent::Get(currentBC)) {
+        updater->NotifyMediaPotentiallyPlayingChanged(currentBCId, true);
+        mIsPotentiallyPlaying = true;
+        mPotentiallyPlayingBCId = currentBCId;
+      }
+    }
+  }
+
+  // Force reporting that the owner is no longer potentially playing. Used on
+  // teardown paths where the owner's state can no longer be trusted.
+  void NotifyPotentiallyPlayingStopped() {
+    MOZ_ASSERT(NS_IsMainThread());
+    if (!mIsPotentiallyPlaying) {
+      return;
+    }
+    RefPtr<BrowsingContext> prevBC =
+        BrowsingContext::Get(mPotentiallyPlayingBCId);
+    if (RefPtr<IMediaInfoUpdater> updater = ContentMediaAgent::Get(prevBC)) {
+      updater->NotifyMediaPotentiallyPlayingChanged(mPotentiallyPlayingBCId,
+                                                    false);
+    }
+    mIsPotentiallyPlaying = false;
   }
 
   void HandleMediaKey(MediaControlKey aKey,
@@ -714,6 +767,8 @@ class HTMLMediaElement::MediaControlKeyListener final
   RefPtr<ContentMediaAgent> mControlAgent;
   bool mIsPictureInPictureEnabled = false;
   bool mIsOwnerAudible = false;
+  bool mIsPotentiallyPlaying = false;
+  uint64_t mPotentiallyPlayingBCId = 0;
   // The control type the listener registered with; set when the agent is
   // initialized and used to route audibility notifications and receiver
   // removal. Uncontrollable sources report audibility but not playback state.
@@ -5062,6 +5117,11 @@ void HTMLMediaElement::Init() {
   mWatchManager.Watch(mPaused, &HTMLMediaElement::UpdateOutputTracksMuting);
   mWatchManager.Watch(
       mPaused, &HTMLMediaElement::NotifyMediaControlPlaybackStateChanged);
+  mWatchManager.Watch(
+      mPaused, &HTMLMediaElement::UpdateMediaControlPotentiallyPlayingState);
+  mWatchManager.Watch(
+      mReadyState,
+      &HTMLMediaElement::UpdateMediaControlPotentiallyPlayingState);
   mWatchManager.Watch(mReadyState, &HTMLMediaElement::UpdateOutputTracksMuting);
 
   mWatchManager.Watch(mTracksCaptured,
@@ -5077,9 +5137,12 @@ void HTMLMediaElement::Init() {
   mWatchManager.Watch(mSrcStreamPlaybackEnded,
                       &HTMLMediaElement::UpdateReadyStateInternal);
 
-  ErrorResult rv;
+  mWatchManager.Watch(
+      mSrcStreamPlaybackEnded,
+      &HTMLMediaElement::UpdateMediaControlPotentiallyPlayingState);
 
   double defaultVolume = Preferences::GetFloat("media.default_volume", 1.0);
+  ErrorResult rv;
   SetVolume(defaultVolume, rv);
 
   RegisterActivityObserver();
@@ -5893,6 +5956,8 @@ void HTMLMediaElement::UnbindFromTree(UnbindContext& aContext) {
                                if (!self->IsInComposedDoc()) {
                                  self->PauseInternal();
                                  self->mMediaControlKeyListener->StopIfNeeded();
+                                 self->mMediaControlKeyListener
+                                     ->NotifyPotentiallyPlayingStopped();
                                }
                              });
   RunInStableState(task);
@@ -8968,6 +9033,10 @@ void HTMLMediaElement::NotifyMediaControlPlaybackStateChanged() {
   } else {
     mMediaControlKeyListener->NotifyMediaStartedPlaying();
   }
+}
+
+void HTMLMediaElement::UpdateMediaControlPotentiallyPlayingState() {
+  mMediaControlKeyListener->UpdatePotentiallyPlayingState();
 }
 
 bool HTMLMediaElement::IsInFullScreen() const {
