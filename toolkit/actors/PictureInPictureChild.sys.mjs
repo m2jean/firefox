@@ -244,22 +244,20 @@ export class PictureInPictureLauncherChild extends JSWindowActorChild {
       );
     }
 
-    let timestamp = undefined;
+    let currentTime = undefined;
+    let duration = undefined;
     let scrubberPosition = undefined;
 
     if (lazy.IMPROVED_CONTROLS_ENABLED_PREF) {
-      timestamp = PictureInPictureChild.videoWrapper.formatTimestamp(
-        PictureInPictureChild.videoWrapper.getCurrentTime(video),
-        PictureInPictureChild.videoWrapper.getDuration(video)
-      );
+      currentTime = PictureInPictureChild.videoWrapper.getCurrentTime(video);
+      duration = PictureInPictureChild.videoWrapper.getDuration(video);
 
       // Scrubber is hidden if undefined, so only set it to something else
       // if the timestamp is not undefined.
       scrubberPosition =
-        timestamp === undefined
-          ? undefined
-          : PictureInPictureChild.videoWrapper.getCurrentTime(video) /
-            PictureInPictureChild.videoWrapper.getDuration(video);
+        Number.isFinite(currentTime) && Number.isFinite(duration)
+          ? currentTime / duration
+          : undefined;
     }
 
     // All other requests to toggle PiP should open a new PiP
@@ -281,7 +279,8 @@ export class PictureInPictureLauncherChild extends JSWindowActorChild {
       ccEnabled: lazy.DISPLAY_TEXT_TRACKS_PREF,
       webVTTSubtitles: !!video.textTracks?.length,
       scrubberPosition,
-      timestamp,
+      currentTime: PictureInPictureChild.videoWrapper.timeFromSeconds(currentTime),
+      duration: PictureInPictureChild.videoWrapper.timeFromSeconds(duration),
       volume: PictureInPictureChild.videoWrapper.getVolume(video),
       playbackRate: PictureInPictureChild.videoWrapper.getPlaybackRate(video),
       autoFocus,
@@ -2169,18 +2168,16 @@ export class PictureInPictureChild extends JSWindowActorChild {
         let currentTime = this.videoWrapper.getCurrentTime(video);
         let duration = this.videoWrapper.getDuration(video);
         let scrubberPosition = currentTime === 0 ? 0 : currentTime / duration;
-        let timestamp = this.videoWrapper.formatTimestamp(
-          currentTime,
-          duration
-        );
+
         // There's no point in sending this message unless we have a
         // reasonable timestamp.
-        if (timestamp !== undefined && lazy.IMPROVED_CONTROLS_ENABLED_PREF) {
+        if (Number.isFinite(currentTime) && Number.isFinite(duration) && lazy.IMPROVED_CONTROLS_ENABLED_PREF) {
           this.sendAsyncMessage(
             "PictureInPicture:SetTimestampAndScrubberPosition",
             {
               scrubberPosition,
-              timestamp,
+              currentTime: this.videoWrapper.timeFromSeconds(currentTime),
+              duration: this.videoWrapper.timeFromSeconds(duration),
             }
           );
         }
@@ -3313,6 +3310,10 @@ class PictureInPictureChildVideoWrapper {
    * @returns {string} Timestamp string
    */
   timeFromSeconds(aSeconds) {
+    if (!Number.isFinite(aSeconds)) {
+      return undefined;
+    }
+
     aSeconds = isNaN(aSeconds) ? 0 : Math.round(aSeconds);
     let seconds = Math.floor(aSeconds % 60),
       minutes = Math.floor((aSeconds / 60) % 60),
@@ -3322,27 +3323,6 @@ class PictureInPictureChildVideoWrapper {
     return aSeconds < 3600
       ? `${minutes}:${seconds}`
       : `${hours}:${minutes}:${seconds}`;
-  }
-
-  /**
-   * Format a timestamp from current time and total duration,
-   * output as a string in the form '0:00 / 0:00'
-   *
-   * @param {number} aCurrentTime
-   *  The current time in seconds
-   * @param {number} aDuration
-   *  The total duration in seconds
-   * @returns {string} Formatted timestamp
-   */
-  formatTimestamp(aCurrentTime, aDuration) {
-    // We can't format numbers that can't be represented as decimal digits.
-    if (!Number.isFinite(aCurrentTime) || !Number.isFinite(aDuration)) {
-      return undefined;
-    }
-
-    return `${this.timeFromSeconds(aCurrentTime)} / ${this.timeFromSeconds(
-      aDuration
-    )}`;
   }
 
   /**

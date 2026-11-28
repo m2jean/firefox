@@ -243,12 +243,12 @@ export class PictureInPictureParent extends JSWindowActorParent {
         break;
       }
       case "PictureInPicture:SetTimestampAndScrubberPosition": {
-        let { timestamp, scrubberPosition } = aMessage.data;
+        let { currentTime, duration, scrubberPosition } = aMessage.data;
         let player = PictureInPicture.getWeakPipPlayer(this);
         // The player window may already be closed by the time this async
         // message arrives, in which case there is nothing to update.
         if (player) {
-          player.setTimestamp(timestamp);
+          player.setTimestamp(currentTime, duration);
           player.setScrubberPosition(scrubberPosition);
         }
         break;
@@ -362,6 +362,18 @@ export var PictureInPicture = {
 
   handleEvent(event) {
     switch (event.type) {
+      case "TabAttrModified": {
+        // The event target is the tab that was modified
+        if (event.detail.changed.includes("muted")) {
+          let isMuted = event.target.muted;
+          for (let win of Services.wm.getEnumerator(WINDOW_TYPE)) {
+            if (this.weakWinToBrowser.get(win) === event.target.linkedBrowser) {
+              win.setTabMutedState(isMuted);
+            }
+          }
+        }
+        break;
+      }
       case "TabSwapPictureInPicture": {
         this.onPipSwappedBrowsers(event);
         break;
@@ -613,7 +625,7 @@ export var PictureInPicture = {
     }
   },
 
-  async focusTabAndClosePip(window, pipActor) {
+  focusTab(window) {
     let browser = this.weakWinToBrowser.get(window);
     if (!browser) {
       return;
@@ -637,7 +649,23 @@ export var PictureInPicture = {
     tab.documentGlobal.focus();
 
     gBrowser.selectedTab = tab;
+  },
+
+  async focusTabAndClosePip(window, pipActor) {
+    this.focusTab(window)
     await this.closeSinglePipWindow({ reason: "Unpip", actorRef: pipActor });
+  },
+
+  toggleMuteAudioOnTab(window) {
+    let browser = this.weakWinToBrowser.get(window);
+    if (!browser) {
+      return;
+    }
+
+    let gBrowser = browser.getTabBrowser();
+    let tab = gBrowser.getTabForBrowser(browser);
+
+    tab.toggleMuteAudio();
   },
 
   /**
@@ -1152,6 +1180,9 @@ export var PictureInPicture = {
     let tab = parentWin.gBrowser.getTabForBrowser(browser);
     tab.setAttribute("pictureinpicture", true);
 
+    tab.addEventListener("TabAttrModified", this);
+    win.setTabMutedState(tab.muted);
+
     this.setUrlbarPipIconActive(parentWin);
 
     tab.addEventListener("TabSwapPictureInPicture", this);
@@ -1183,7 +1214,7 @@ export var PictureInPicture = {
     }
 
     win.setScrubberPosition(videoData.scrubberPosition);
-    win.setTimestamp(videoData.timestamp);
+    win.setTimestamp(videoData.currentTime, videoData.duration);
     win.setVolume(videoData.volume);
     win.setPlaybackRate(videoData.playbackRate);
 
