@@ -245,6 +245,25 @@ void MediaController::Unmute() {
 
 bool MediaController::IsMuted() const { return mIsMuted; }
 
+void MediaController::RequestMediaFocus() {
+  ForceToBecomeMainControllerIfNeeded();
+}
+
+void MediaController::SetCanHaveMediaFocus(bool aCanHaveMediaFocus) {
+  if (mCanHaveMediaFocus == aCanHaveMediaFocus)
+    return;
+
+  mCanHaveMediaFocus = aCanHaveMediaFocus;
+  DispatchAsyncEvent(u"canhavemediafocuschange"_ns);
+
+  if (!mCanHaveMediaFocus) {
+    RefPtr<MediaControlService> service = MediaControlService::GetService();
+    if (service) {
+      service->RequestUpdateMainController();
+    }
+  }
+}
+
 uint64_t MediaController::Id() const { return mTopLevelBrowsingContextId; }
 
 bool MediaController::IsAudible() const {
@@ -254,6 +273,10 @@ bool MediaController::IsAudible() const {
 bool MediaController::IsPlaying() const { return IsMediaPlaying(); }
 
 bool MediaController::IsActive() const { return mIsActive; };
+
+bool MediaController::HasMediaFocus() const { return IsMainController(); }
+
+bool MediaController::CanHaveMediaFocus() const { return mCanHaveMediaFocus; }
 
 bool MediaController::ShouldPropagateActionToAllContexts(
     const MediaControlAction& aAction) const {
@@ -665,7 +688,7 @@ void MediaController::DispatchAsyncEvent(already_AddRefed<Event> aEvent) {
   event->GetType(eventType);
   // A small set of events is allowed to fire even on inactive controllers.
   static constexpr nsLiteralString kAllowedWhileInactive[] = {
-      u"deactivated"_ns, u"audiblechange"_ns,
+      u"deactivated"_ns, u"audiblechange"_ns, u"hasmediafocuschange"_ns,
       u"effectiveaudiosessiontypechange"_ns};
   if (!mIsActive) {
     bool allowed = false;
@@ -691,13 +714,15 @@ CopyableTArray<MediaControlKey> MediaController::GetSupportedMediaKeys() const {
   return mSupportedKeys;
 }
 
-void MediaController::Select() const {
+void MediaController::Select() {
+  DispatchAsyncEvent(u"hasmediafocuschange"_ns);
   if (RefPtr<BrowsingContext> bc = BrowsingContext::Get(Id())) {
     bc->Canonical()->AddPageAwakeRequest();
   }
 }
 
-void MediaController::Unselect() const {
+void MediaController::Unselect() {
+  DispatchAsyncEvent(u"hasmediafocuschange"_ns);
   if (RefPtr<BrowsingContext> bc = BrowsingContext::Get(Id())) {
     bc->Canonical()->RemovePageAwakeRequest();
   }

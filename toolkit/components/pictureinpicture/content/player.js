@@ -266,6 +266,12 @@ let Player = {
       : `pictureinpicture-fullscreen-btn2`;
     this.setupTooltip("fullscreen", strId, "fullscreenToggleShortcut");
 
+    let mediaController = wgp.browsingContext.mediaController;
+    mediaController.addEventListener("hasmediafocuschange", this);
+    mediaController.addEventListener("canhavemediafocuschange", this);
+    this.holder.classList.toggle("media-focused", mediaController.hasMediaFocus);
+    this.holder.classList.toggle("media-focus-disabled", !mediaController.canHaveMediaFocus);
+
     // Set the specific remoteType and browsingContextGroupID to use for the
     // initial about:blank load. The combination of these two properties will
     // ensure that the browser loads in the same process as our originating
@@ -448,6 +454,13 @@ let Player = {
         if (event.button !== 1 && event.button !== 2) {
           this.onClick(event);
           this.controls.removeAttribute(KEYING_ATTRIBUTE);
+        }
+        // [gix-merge-insert-order: 10]
+        else if (event.button == 1 && event.target.id == "playpause") { // middle click
+          PictureInPicture.setCanHaveMediaFocus(window, this.holder.classList.contains("media-focus-disabled"));
+        }
+        else if (event.button == 2 && event.target.id == "playpause") { // right click
+          PictureInPicture.requestMediaFocus(window);
         }
         break;
       }
@@ -639,6 +652,18 @@ let Player = {
       case "draggableregionleftmousedown": {
         this.toggleSubtitlesSettingsPanel({ forceHide: true });
         this.togglePlaybackRatePanel({ forceHide: true });
+        break;
+      }
+      
+      case "hasmediafocuschange": {
+        let mediaController = event.target;
+        this.holder.classList.toggle("media-focused", mediaController.hasMediaFocus);
+        break;
+      }
+
+      case "canhavemediafocuschange": {
+        let mediaController = event.target;
+        this.holder.classList.toggle("media-focus-disabled", !mediaController.canHaveMediaFocus);
         break;
       }
     }
@@ -1446,6 +1471,11 @@ let Player = {
    */
   onCommand() {
     this.closePipWindow({ reason: "Shortcut" });
+  },
+
+  get holder() {
+    delete this.holder;
+    return (this.holder = document.getElementById("holder"));
   },
 
   /**

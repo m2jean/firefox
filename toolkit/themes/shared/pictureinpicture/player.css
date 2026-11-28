@@ -48,6 +48,13 @@ body:fullscreen {
   }
 }
 
+#holder.media-focused {
+  border: white 1px dashed;
+}
+#holder.media-focus-disabled {
+  border: red 1px solid;
+}
+
 .player-holder {
   display: flex;
   flex-direction: column;

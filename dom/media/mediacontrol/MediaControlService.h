@@ -55,6 +55,9 @@ class MediaControlService final : public nsIObserver {
   // This method would be called when the controller changes its playback state.
   void NotifyControllerPlaybackStateChanged(MediaController* aController);
 
+  // Update the main controller if the current main controller should not be the main controller anymore.
+  void RequestUpdateMainController();
+
   // This method is used to help a media controller become a main controller, if
   // it fits the requirement.
   void RequestUpdateMainController(MediaController* aController);
@@ -109,6 +112,7 @@ class MediaControlService final : public nsIObserver {
 
     bool AddController(MediaController* aController);
     bool RemoveController(MediaController* aController);
+    void UpdateMainControllerIfNeeded();
     void UpdateMainControllerIfNeeded(MediaController* aController);
 
     void Shutdown();

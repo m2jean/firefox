@@ -640,6 +640,25 @@ export var PictureInPicture = {
     await this.closeSinglePipWindow({ reason: "Unpip", actorRef: pipActor });
   },
 
+  // [gix-merge-insert-order: 10]
+  requestMediaFocus(window) {
+    let browser = this.weakWinToBrowser.get(window);
+    if (!browser) {
+      return;
+    }
+
+    browser.browsingContext.mediaController.requestMediaFocus();
+  },
+
+  setCanHaveMediaFocus(window, canHaveMediaFocus) {
+    let browser = this.weakWinToBrowser.get(window);
+    if (!browser) {
+      return;
+    }
+
+    browser.browsingContext.mediaController.setCanHaveMediaFocus(canHaveMediaFocus);
+  },
+
   /**
    * Update the respect PiPDisabled pref value when the toggle is clicked.
    *

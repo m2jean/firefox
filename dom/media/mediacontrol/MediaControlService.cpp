@@ -212,13 +212,18 @@ void MediaControlService::NotifyControllerPlaybackStateChanged(
   // The controller is not the main controller, but will become a new main
   // controller. As the service can contains multiple controllers and only one
   // controller can be controlled by media control keys. Therefore, when
-  // controller's state becomes `playing`, then we would like to let that
+  // controller's state becomes `paused`, then we would like to let that
   // controller being controlled, rather than other controller which might not
   // be playing at the time.
   if (GetMainController() != aController &&
-      aController->PlaybackState() == MediaSessionPlaybackState::Playing) {
+      aController->PlaybackState() == MediaSessionPlaybackState::Paused) {
     mControllerManager->UpdateMainControllerIfNeeded(aController);
   }
+}
+
+
+void MediaControlService::RequestUpdateMainController() {
+  mControllerManager->UpdateMainControllerIfNeeded();
 }
 
 void MediaControlService::RequestUpdateMainController(
@@ -324,15 +329,27 @@ bool MediaControlService::ControllerManager::RemoveController(
   // list would become the main controller. Or reset the main controller when
   // the list is already empty.
   if (GetMainController() == aController) {
-    UpdateMainControllerInternal(
-        mControllers.isEmpty() ? nullptr : mControllers.getLast());
+    UpdateMainControllerIfNeeded();
   }
   return true;
+}
+
+void MediaControlService::ControllerManager::UpdateMainControllerIfNeeded() {
+  MediaController* mainController = mControllers.getLast();
+  while (mainController != nullptr && !mainController->CanHaveMediaFocus()) {
+    mainController = static_cast<LinkedListControllerPtr>(mainController)->getPrevious();
+  }
+
+  UpdateMainControllerInternal(mainController);
 }
 
 void MediaControlService::ControllerManager::UpdateMainControllerIfNeeded(
     MediaController* aController) {
   MOZ_DIAGNOSTIC_ASSERT(aController);
+
+  if (!aController->CanHaveMediaFocus()) {
+    return;
+  }
 
   if (GetMainController() == aController) {
     LOG_MAINCONTROLLER("This controller is alreay the main controller");
@@ -410,13 +427,15 @@ void MediaControlService::ControllerManager::MainControllerMetadataChanged(
 void MediaControlService::ControllerManager::UpdateMainControllerInternal(
     MediaController* aController) {
   MOZ_ASSERT(NS_IsMainThread());
+
+  MediaController* oldMainController = mMainController;
+  mMainController = aController;
   if (aController) {
     aController->Select();
   }
-  if (mMainController) {
-    mMainController->Unselect();
+  if (oldMainController) {
+    oldMainController->Unselect();
   }
-  mMainController = aController;
 
   if (!mMainController) {
     LOG_MAINCONTROLLER_INFO("Clear main controller");
