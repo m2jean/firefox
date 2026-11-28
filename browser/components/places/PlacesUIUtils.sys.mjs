@@ -908,8 +908,11 @@ export var PlacesUIUtils = {
   whereToOpenUILink(url, event, browserWindow) {
     let where = lazy.BrowserUtils.whereToOpenLink(event, false, true);
     if (this.loadUILinkInTab) {
-      if (where == "current" && !url.startsWith("javascript:")) {
-        where = "tab";
+      if (!url.startsWith("javascript:")) {
+        if (where == "current")
+          where = "tab";
+        else if (where == "tab")
+          where = "tabshifted";
       }
       if (where == "tab" && browserWindow?.gBrowser.selectedTab.isEmpty) {
         where = "current";
