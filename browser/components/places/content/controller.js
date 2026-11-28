@@ -658,6 +658,19 @@ PlacesController.prototype = {
       }
     }
 
+    // Flatten any container submenus into top-level container items.
+    for (let menu of aPopup.querySelectorAll(
+      ":scope > .flatten-container-tab-menu"
+    )) {
+      aPopup.ownerDocument.defaultView.flattenContainerSubmenu?.(menu, {
+        onCommand: event =>
+          PlacesUIUtils.openInContainerTab(
+            event,
+            menu.dataset.containerSource || undefined
+          ),
+      });
+    }
+
     // Set Open Folder/Links In Tabs or Open Bookmark item's enabled state if they're visible
     if (usableItemCount > 0) {
       let openContainerInTabsItem = document.getElementById(

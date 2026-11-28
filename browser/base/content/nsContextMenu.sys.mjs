@@ -554,6 +554,13 @@ export class nsContextMenu {
       "context-openlinkinusercontext-menu",
       shouldShow && !isWindowPrivate && showContainers
     );
+    window.flattenContainerSubmenu(
+      document.getElementById("context-openlinkinusercontext-menu"),
+      {
+        excludeUserContextId: this.contentData.userContextId,
+        onCommand: event => this.openLinkInTab(event),
+      }
+    );
     this.showItem("context-openlinkincurrent", this.onPlainTextLink);
     this.showItem(
       "context-previewlink",
@@ -3044,15 +3051,6 @@ export class nsContextMenu {
       searchText: searchTerms,
       triggeringPrincipal: principal,
     });
-  }
-
-  createContainerMenu(aEvent) {
-    let createMenuOptions = {
-      isContextMenu: true,
-      excludeUserContextId: this.contentData.userContextId,
-      containerSource: "content_context_menu",
-    };
-    return this.window.createUserContextMenu(aEvent, createMenuOptions);
   }
 
   /**

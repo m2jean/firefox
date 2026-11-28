@@ -1549,14 +1549,6 @@ export var PlacesUIUtils = {
     }
   },
 
-  createContainerTabMenu(event, source = "places_context_menu") {
-    let window = event.target.documentGlobal;
-    return window.createUserContextMenu(event, {
-      isContextMenu: true,
-      containerSource: source,
-    });
-  },
-
   openInContainerTab(event, source = "places_context_menu") {
     PlacesUIUtils.lastContextMenuCommand = "placesCmd_open:newcontainertab";
     let userContextId = parseInt(

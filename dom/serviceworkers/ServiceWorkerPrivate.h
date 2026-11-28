@@ -116,7 +116,8 @@ class ServiceWorkerPrivate final : public RemoteWorkerObserver {
       const RefPtr<nsIPushSubscription>& aOldSubscription);
 
   nsresult SendNotificationClickEvent(const IPCNotification& aNotification,
-                                      const nsAString& aAction);
+                                      const nsAString& aAction,
+                                      uint32_t aUserContextId);
 
   nsresult SendNotificationCloseEvent(const IPCNotification& aNotification);
 

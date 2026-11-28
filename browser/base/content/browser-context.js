@@ -309,9 +309,6 @@ document.addEventListener(
           }
           break;
         }
-        case "context-openlinkinusercontext-popup":
-          gContextMenu.createContainerMenu(event);
-          break;
         case "context-sendlinktodevice-popup":
           gSync.populateSendTabToDevicesMenu(
             event.target,
@@ -348,14 +345,6 @@ document.addEventListener(
       // Reset Send Tab exposure tracking when context menu closes
       gSync._resetSendTabExposureTracking();
     });
-
-    // The command events bubble up to the popup element.
-    let userContextPopup = document.getElementById(
-      "context-openlinkinusercontext-popup"
-    );
-    userContextPopup.addEventListener("command", event =>
-      gContextMenu.openLinkInTab(event)
-    );
   },
   { once: true }
 );

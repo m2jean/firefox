@@ -547,54 +547,6 @@ document.addEventListener(
       userContextIcons.removeAttribute("open");
     });
 
-    const containerHistoryPopup = document.getElementById(
-      "sidebar-history-context-menu-container-popup"
-    );
-    containerHistoryPopup.addEventListener("command", event => {
-      PlacesUIUtils.openInContainerTab(event, "sidebar_history_context_menu");
-      Glean.browserUiInteraction.sidebarHistory.open_in_new_container_tab.add(
-        1
-      );
-    });
-    containerHistoryPopup.addEventListener("popupshowing", event =>
-      PlacesUIUtils.createContainerTabMenu(
-        event,
-        "sidebar_history_context_menu"
-      )
-    );
-
-    const containerSyncedTabsPopup = document.getElementById(
-      "sidebar-synced-tabs-context-menu-container-popup"
-    );
-    containerSyncedTabsPopup.addEventListener("command", event =>
-      PlacesUIUtils.openInContainerTab(
-        event,
-        "sidebar_synced_tabs_context_menu"
-      )
-    );
-    containerSyncedTabsPopup.addEventListener("popupshowing", event =>
-      PlacesUIUtils.createContainerTabMenu(
-        event,
-        "sidebar_synced_tabs_context_menu"
-      )
-    );
-
-    document
-      .getElementById("sidebar-bookmarks-context-container-tab-popup")
-      .addEventListener("popupshowing", event =>
-        PlacesUIUtils.createContainerTabMenu(
-          event,
-          "sidebar_bookmarks_context_menu"
-        )
-      );
-
-    document
-      .getElementById("context_reopenInContainerPopupMenu")
-      .addEventListener("command", event => {
-        // Handle commands on the descendant <menuitem>s with different containers.
-        TabContextMenu.reopenInContainer(event);
-      });
-
     // when pref browser.tabs.contextmenu.altstructure.enabled is enabled, the
     // group items live in the #context_addTabToGroup menu
     for (let menu of [
@@ -660,9 +612,6 @@ document.addEventListener(
             }
           );
           break;
-        case "context_reopenInContainerPopupMenu":
-          TabContextMenu.createReopenInContainerMenu(event);
-          break;
         case "backForwardMenu":
           FillHistoryMenu(event);
           break;
@@ -692,12 +641,6 @@ document.addEventListener(
           break;
         case "dynamic-shortcut-tooltip":
           DynamicShortcutTooltip.updateText(event.target);
-          break;
-        case "SyncedTabsOpenSelectedInContainerTabMenu":
-          createUserContextMenu(event, {
-            isContextMenu: true,
-            containerSource: "synced_tabs_context_menu",
-          });
           break;
         case "unified-extensions-context-menu":
           gUnifiedExtensions.updateContextMenu(event.target, event);

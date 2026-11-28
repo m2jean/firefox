@@ -155,6 +155,22 @@ export class SidebarHistory extends SidebarPage {
       }
       child.hidden = shouldHide;
     }
+    this.topWindow.flattenContainerSubmenu?.(
+      this._contextMenu.querySelector(
+        "#sidebar-history-context-menu-container-tab"
+      ),
+      {
+        onCommand: e => {
+          this.topWindow.openTrustedLinkIn(this.triggerNode.url, "tab", {
+            userContextId:
+              parseInt(e.target.getAttribute("data-usercontextid")) || 0,
+          });
+          Glean.browserUiInteraction.sidebarHistory.open_in_new_container_tab.add(
+            1
+          );
+        },
+      }
+    );
   }
 
   handleContextMenuEvent(e) {

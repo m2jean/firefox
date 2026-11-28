@@ -113,6 +113,7 @@ class SyncedTabsInSidebar extends SidebarPage {
     ];
 
     let triggerNode = this.findTriggerNode(e, "sidebar-tab-row");
+    let isTabRow = !!triggerNode;
     if (triggerNode) {
       this.triggerNode = triggerNode;
       const closeTabMenuItem = contextMenu.querySelector(
@@ -149,6 +150,17 @@ class SyncedTabsInSidebar extends SidebarPage {
         e.preventDefault();
       }
     }
+    this.topWindow.flattenContainerSubmenu?.(
+      contextMenu.querySelector("#sidebar-synced-tabs-context-menu-container-tab"),
+      {
+        show: isTabRow,
+        onCommand: ev =>
+          this.topWindow.openTrustedLinkIn(this.triggerNode.url, "tab", {
+            userContextId:
+              parseInt(ev.target.getAttribute("data-usercontextid")) || 0,
+          }),
+      }
+    );
   }
 
   async handleCommandEvent(e) {

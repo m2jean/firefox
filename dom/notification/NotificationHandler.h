@@ -6,6 +6,7 @@
 #define DOM_NOTIFICATION_NotificationHandler_H_
 
 #include "ErrorList.h"
+#include "mozilla/Maybe.h"
 #include "nsINotificationHandler.h"
 #include "nsReadableUtils.h"
 
@@ -18,10 +19,12 @@ namespace mozilla::dom::notification {
 
 nsresult RespondOnClick(nsIPrincipal* aPrincipal, const nsAString& aScope,
                         const IPCNotification& aNotification,
-                        const nsAString& aActionName);
+                        const nsAString& aActionName,
+                        uint32_t aUserContextId = 0);
 
-nsresult OpenWindowFor(nsIPrincipal* aPrincipal,
-                       const nsCString& aURL = EmptyCString());
+nsresult OpenWindowFor(
+    nsIPrincipal* aPrincipal, const nsCString& aURL = EmptyCString(),
+    const mozilla::Maybe<uint32_t>& aUserContextId = mozilla::Nothing());
 
 class NotificationHandler final : public nsINotificationHandler {
  public:

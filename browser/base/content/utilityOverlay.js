@@ -313,6 +313,105 @@ function createUserContextMenu(
   return true;
 }
 
+/**
+ * Builds a single container <menuitem> for the given identity. Shared by the
+ * flattened top-level container items.
+ *
+ * @param {object} identity A public contextual identity.
+ * @param {Document} doc The document to create the element in.
+ */
+function createContainerTabMenuItem(identity, doc = document) {
+  let menuitem = doc.createXULElement("menuitem");
+  menuitem.setAttribute("data-usercontextid", identity.userContextId);
+  menuitem.setAttribute(
+    "label",
+    ContextualIdentityService.getUserContextLabel(identity.userContextId)
+  );
+  menuitem.classList.add("menuitem-iconic");
+  menuitem.classList.add("identity-color-" + identity.color);
+  menuitem.classList.add("identity-icon-" + identity.icon);
+  return menuitem;
+}
+
+/**
+ * Replaces a container submenu with its containers enumerated as top-level
+ * items in the submenu's parent popup. Injected items are tagged with the
+ * `user-context-flattened-item` class so they can be cleared before the next
+ * showing. Must be called after the submenu's own hidden state has been
+ * computed for the current showing of the parent popup.
+ *
+ * @param {Element} menu The <menu> container submenu, used as the insertion
+ *   anchor. It is hidden and its containers are shown inline instead.
+ * @param {object} [options]
+ * @param {boolean} [options.show] Whether containers should be shown for this
+ *   showing. Defaults to the anchor's own computed visibility (`!menu.hidden`),
+ *   which callers that recompute the anchor's `hidden` each showing can rely
+ *   on. Callers whose anchor keeps a stale `hidden` must pass this explicitly.
+ * @param {number} [options.excludeUserContextId] Container id to omit.
+ * @param {Function} [options.onCommand] Command handler attached to each
+ *   injected container item.
+ */
+function flattenContainerSubmenu(
+  menu,
+  { show, excludeUserContextId = 0, disabled = false, onCommand } = {}
+) {
+  if (!menu) {
+    return;
+  }
+  let popup = menu.parentNode;
+  for (let item of popup.querySelectorAll(
+    ":scope > .user-context-flattened-item"
+  )) {
+    item.remove();
+  }
+  let win = menu.documentGlobal;
+  // Capture the caller's intent before we hide the anchor below, since a later
+  // showing would otherwise read back our own hidden state.
+  let shouldShow =
+    (show ?? !menu.hidden) &&
+    Services.prefs.getBoolPref("privacy.userContext.enabled", false) &&
+    !PrivateBrowsingUtils.isWindowPrivate(win);
+  // Show the containers inline instead of inside the submenu.
+  menu.hidden = true;
+  if (!shouldShow) {
+    return;
+  }
+
+  let doc = menu.ownerDocument;
+  let ref = menu.nextSibling;
+  let excludeId = parseInt(excludeUserContextId) || 0;
+
+  let addItem = menuitem => {
+    menuitem.classList.add("user-context-flattened-item");
+    if (disabled) {
+      menuitem.setAttribute("disabled", "true");
+    }
+    if (onCommand) {
+      menuitem.addEventListener("command", onCommand);
+    }
+    popup.insertBefore(menuitem, ref);
+  };
+
+  // When the target is already in a non-default container, that container is
+  // excluded below, so offer the default (no container) as an explicit target.
+  if (excludeId) {
+    let defaultItem = doc.createXULElement("menuitem");
+    defaultItem.setAttribute(
+      "label",
+      ContextualIdentityService.formatContextLabel("user-context-new-tab2")
+    );
+    defaultItem.setAttribute("data-usercontextid", "0");
+    addItem(defaultItem);
+  }
+
+  for (let identity of ContextualIdentityService.getPublicIdentities()) {
+    if (identity.userContextId == excludeId) {
+      continue;
+    }
+    addItem(createContainerTabMenuItem(identity, doc));
+  }
+}
+
 // Closes all popups that are ancestors of the node.
 function closeMenus(node) {
   if ("tagName" in node) {

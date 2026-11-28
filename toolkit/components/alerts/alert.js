@@ -23,6 +23,7 @@ var gAlertCookie = "";
 var gIsActive = false;
 var gIsReplaced = false;
 var gRequireInteraction = false;
+var gOfferContainers = false;
 
 function prefillAlertInfo() {
   // unwrap all the args....
@@ -38,9 +39,13 @@ function prefillAlertInfo() {
   // arguments[9] --> replaced alert window (nsIDOMWindow)
   // arguments[10] --> an optional callback listener (nsIObserver)
   // arguments[11] -> the nsIURI.hostPort of the origin, optional
+  // arguments[12] -> whether to offer opening the origin in a container tab
 
   switch (window.arguments.length) {
     default:
+    case 13:
+      gOfferContainers = !!window.arguments[12];
+    // fall through
     case 12: {
       if (window.arguments[11]) {
         let alertBox = document.getElementById("alertBox");
@@ -253,6 +258,8 @@ function onAlertLoad() {
     .getElementById("openSettingsMenuItem")
     .addEventListener("command", openSettings);
 
+  maybePopulateContainerItems();
+
   gIsActive = true;
 
   let ev = new CustomEvent("AlertActive", { bubbles: true, cancelable: true });
@@ -399,6 +406,46 @@ function onAlertSettingsClick(event) {
 
 function openSettings() {
   gAlertCallbacks.onAlertSettings();
+  onAlertClose();
+}
+
+function maybePopulateContainerItems() {
+  if (
+    !gOfferContainers ||
+    !gAlertCallbacks ||
+    !Services.prefs.getBoolPref("privacy.userContext.enabled", false)
+  ) {
+    return;
+  }
+
+  const { ContextualIdentityService } = ChromeUtils.importESModule(
+    "moz-src:///toolkit/components/contextualidentity/ContextualIdentityService.sys.mjs"
+  );
+  let identities = ContextualIdentityService.getPublicIdentities();
+  if (!identities.length) {
+    return;
+  }
+
+  let popup = document
+    .getElementById("alertSettings")
+    .querySelector("menupopup");
+  popup.appendChild(document.createXULElement("menuseparator"));
+
+  for (let identity of identities) {
+    let menuitem = document.createXULElement("menuitem");
+    menuitem.setAttribute(
+      "label",
+      ContextualIdentityService.getUserContextLabel(identity.userContextId)
+    );
+    menuitem.setAttribute("data-usercontextid", identity.userContextId);
+    menuitem.addEventListener("command", openInContainer);
+    popup.appendChild(menuitem);
+  }
+}
+
+function openInContainer(event) {
+  let userContextId = parseInt(event.target.getAttribute("data-usercontextid"));
+  gAlertCallbacks.onAlertClickWithContainer(userContextId);
   onAlertClose();
 }
 

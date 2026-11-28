@@ -5,6 +5,7 @@
 #include "NotificationHandler.h"
 
 #include "NotificationUtils.h"
+#include "mozilla/BasePrincipal.h"
 #include "mozilla/ClearOnShutdown.h"
 #include "mozilla/dom/ClientIPCTypes.h"
 #include "mozilla/dom/ClientOpenWindowUtils.h"
@@ -14,13 +15,14 @@
 #include "mozilla/dom/ServiceWorkerManager.h"
 #include "mozilla/dom/ServiceWorkerUtils.h"
 #include "mozilla/ipc/PBackgroundSharedTypes.h"
+#include "nsNetUtil.h"
 #include "xpcprivate.h"
 
 namespace mozilla::dom::notification {
 
 nsresult RespondOnClick(nsIPrincipal* aPrincipal, const nsAString& aScope,
                         const IPCNotification& aNotification,
-                        const nsAString& aActionName) {
+                        const nsAString& aActionName, uint32_t aUserContextId) {
   if (StaticPrefs::dom_webnotifications_navigate_enabled()) {
     nsIURI* navigate = nullptr;
     if (aActionName.IsEmpty()) {
@@ -37,7 +39,8 @@ nsresult RespondOnClick(nsIPrincipal* aPrincipal, const nsAString& aScope,
     if (navigate) {
       nsAutoCString spec;
       navigate->GetSpec(spec);
-      return OpenWindowFor(aPrincipal, spec);
+      return OpenWindowFor(aPrincipal, spec,
+                           aUserContextId ? Some(aUserContextId) : Nothing());
     }
   }
   RefPtr<ServiceWorkerManager> swm = ServiceWorkerManager::GetInstance();
@@ -48,18 +51,20 @@ nsresult RespondOnClick(nsIPrincipal* aPrincipal, const nsAString& aScope,
   nsAutoCString originSuffix;
   MOZ_TRY(aPrincipal->GetOriginSuffix(originSuffix));
 
-  nsresult rv = swm->SendNotificationClickEvent(originSuffix, aScope,
-                                                aNotification, aActionName);
+  nsresult rv = swm->SendNotificationClickEvent(
+      originSuffix, aScope, aNotification, aActionName, aUserContextId);
   if (NS_FAILED(rv)) {
     // No active service worker, let's do the last resort
     // TODO(krosylight): We should prevent entering this path as much as
     // possible and ultimately remove this. See bug 1972120.
-    return OpenWindowFor(aPrincipal);
+    return OpenWindowFor(aPrincipal, EmptyCString(),
+                         aUserContextId ? Some(aUserContextId) : Nothing());
   }
   return NS_OK;
 }
 
-nsresult OpenWindowFor(nsIPrincipal* aPrincipal, const nsCString& aURL) {
+nsresult OpenWindowFor(nsIPrincipal* aPrincipal, const nsCString& aURL,
+                       const Maybe<uint32_t>& aUserContextId) {
   nsAutoCString origin;
   MOZ_TRY(aPrincipal->GetOriginNoSuffix(origin));
   if (!aPrincipal->GetIsOriginPotentiallyTrustworthy()) {
@@ -67,9 +72,25 @@ nsresult OpenWindowFor(nsIPrincipal* aPrincipal, const nsCString& aURL) {
     return NS_ERROR_INVALID_ARG;
   }
 
+  // When a container was chosen from the alert, open the origin in a principal
+  // whose OriginAttributes carry that userContextId so the new tab lands in the
+  // selected container.
+  nsCOMPtr<nsIPrincipal> principal = aPrincipal;
+  if (aUserContextId.isSome() &&
+      aPrincipal->OriginAttributesRef().mUserContextId != *aUserContextId) {
+    nsCOMPtr<nsIURI> uri;
+    MOZ_TRY(NS_NewURI(getter_AddRefs(uri), origin));
+    OriginAttributes attrs = aPrincipal->OriginAttributesRef();
+    attrs.mUserContextId = *aUserContextId;
+    principal = BasePrincipal::CreateContentPrincipal(uri, attrs);
+    if (!principal) {
+      return NS_ERROR_FAILURE;
+    }
+  }
+
   // XXX: We should be able to just pass nsIPrincipal directly
   mozilla::ipc::PrincipalInfo info{};
-  MOZ_TRY(PrincipalToPrincipalInfo(aPrincipal, &info));
+  MOZ_TRY(PrincipalToPrincipalInfo(principal, &info));
 
   NS_DispatchToCurrentThread(NS_NewRunnableFunction(
       "OpenWindowFor",
