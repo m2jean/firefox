@@ -261,6 +261,7 @@ class ExternalEngineStateMachine final
   void SetPlaybackRate(double aPlaybackRate) override;
   void BufferedRangeUpdated() override;
   void VolumeChanged() override;
+  void AudioGainChanged() override;
   void PreservesPitchChanged() override;
   void PlayStateChanged() override;
   void LoopingChanged() override;

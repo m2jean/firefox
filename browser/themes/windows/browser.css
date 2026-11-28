@@ -310,6 +310,10 @@ menupopup[touchmode] :is(menu, menuitem, menucaption) {
   padding-block: var(--panel-menuitem-padding-block);
 }
 
+#tabVolumeControl::-moz-range-thumb {
+   width: 0em; /* For some reason the slider thumb's appearance isn't stylable. Having a width prevents it visually goes to the ends of the slider. */
+}
+
 #contentAreaContextMenu[touchmode] > #context-navigation > menuitem {
   /* The navigation menuitems are bigger to begin with because of their inner padding,
    * so calculate the padding-block to match normal menuitems height when in touchmode.

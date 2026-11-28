@@ -39,7 +39,7 @@ export class MozTabbrowserTab extends MozElements.MozTab {
           <image class="tab-icon-overlay" role="presentation"/>
           <image class="tab-note-icon-overlay" role="presentation"/>
         </stack>
-        <html:moz-button type="icon ghost" size="small" class="tab-audio-button" tabindex="-1"></html:moz-button>
+          <toolbarbutton class="tab-audio-button" tabindex="-1" />
         <vbox class="tab-label-container"
               align="start"
               pack="center"
@@ -179,6 +179,7 @@ export class MozTabbrowserTab extends MozElements.MozTab {
     );
     this.initializeAttributeInheritance();
     this.setAttribute("context", "tabContextMenu");
+    this.audioButton.setAttribute("context", "tabVolumeMenu"); // This doesn't work because moz-button is not a XUL element.
     this._initialized = true;
 
     if (!Object.hasOwn(this, "_lastAccessed")) {
@@ -899,6 +900,21 @@ export class MozTabbrowserTab extends MozElements.MozTab {
     this.muteReason = aMuteReason || null;
 
     gBrowser._tabAttrModified(this, ["muted"]);
+  }
+
+  getAudioVolume() {
+    return this.linkedBrowser.audioVolume;
+  }
+
+  setAudioVolume(aVolume) {
+    let browser = this.linkedBrowser;
+    if (browser.audioVolume != aVolume) {
+      if (this.linkedPanel) {
+        // "Lazy Browser" should not invoke its method
+        browser.audioVolume = aVolume;
+      }
+    }
+    // update UI? Only necessary if this is not invoked by the UI.
   }
 
   // The handler listening to this tab's MediaController audiblechange event,

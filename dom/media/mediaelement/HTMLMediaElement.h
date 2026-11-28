@@ -1345,6 +1345,8 @@ class HTMLMediaElement : public nsGenericHTMLElement,
    */
   void SetVolumeInternal();
 
+  void SetAudioGain(double aGain);
+
   // Record the glean probe once per resource when a playback that would
   // otherwise be audible is muted only by the muted content attribute added at
   // runtime.
@@ -1627,6 +1629,8 @@ class HTMLMediaElement : public nsGenericHTMLElement,
 
   // Current audio volume
   double mVolume = 1.0;
+
+  double mAudioGain = 1.0;
 
   // True if the audio track is not silent.
   bool mIsAudioTrackAudible = false;

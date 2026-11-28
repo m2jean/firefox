@@ -387,6 +387,8 @@ export class MozBrowser extends MozElements.MozElementMixin(XULFrameElement) {
 
     this.mPrefs = Services.prefs;
 
+    this._audioVolume = 1.0;
+
     this._hasAnyPlayingMediaBeenBlocked = false;
 
     this._unselectedTabHoverMessageListenerCount = 0;
@@ -819,6 +821,10 @@ export class MozBrowser extends MozElements.MozElementMixin(XULFrameElement) {
     return this.browsingContext?.mediaController?.isMuted ?? false;
   }
 
+  get audioVolume() {
+    return this._audioVolume;
+  }
+
   get shouldHandleUnselectedTabHover() {
     return this._unselectedTabHoverMessageListenerCount > 0;
   }
@@ -1043,6 +1049,12 @@ export class MozBrowser extends MozElements.MozElementMixin(XULFrameElement) {
     let event = document.createEvent("Events");
     event.initEvent("DOMAudioPlaybackBlockStopped", true, false);
     this.dispatchEvent(event);
+  }
+
+  set audioVolume(volume) {
+    this._audioVolume = volume;
+    let context = this.frameLoader.browsingContext;
+    context.notifyMediaVolumeChanged(volume);
   }
 
   resumeMedia() {

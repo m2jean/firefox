@@ -29,11 +29,13 @@ class AudioSink : private AudioStream::DataSource {
     UNMUTING
   };
   struct PlaybackParams {
-    PlaybackParams(double aVolume, double aPlaybackRate, bool aPreservesPitch)
+    PlaybackParams(double aVolume, double aGain, double aPlaybackRate, bool aPreservesPitch)
         : mVolume(aVolume),
+          mGain(aGain),
           mPlaybackRate(aPlaybackRate),
           mPreservesPitch(aPreservesPitch) {}
     double mVolume;
+    double mGain;
     double mPlaybackRate;
     bool mPreservesPitch;
     nsString mStreamName;
@@ -96,6 +98,7 @@ class AudioSink : private AudioStream::DataSource {
   }
 
   void SetVolume(double aVolume);
+  void SetGain(double aGain);
   void SetStreamName(const nsAString& aStreamName);
   void SetPlaybackRate(double aPlaybackRate);
   void SetPreservesPitch(bool aPreservesPitch);
@@ -119,7 +122,7 @@ class AudioSink : private AudioStream::DataSource {
   // Interface of AudioStream::DataSource.
   // Called on the callback thread of cubeb. Returns the number of frames that
   // were available.
-  uint32_t PopFrames(AudioDataValue* aBuffer, uint32_t aFrames,
+  uint32_t PopFrames(AudioDataValue* aBuffer, uint32_t aFrames, float aGain,
                      bool aAudioThreadChanged) override;
   bool Ended() const override;
   bool IsIntentionallySilent() const override { return mStoppedForSeek; }

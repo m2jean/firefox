@@ -43,6 +43,8 @@ class VideoSink : public MediaSink {
 
   void SetVolume(double aVolume) override;
 
+  void SetAudioGain(double aAudioGain) override;
+
   void SetStreamName(const nsAString& aStreamName) override;
 
   void SetPreservesPitch(bool aPreservesPitch) override;

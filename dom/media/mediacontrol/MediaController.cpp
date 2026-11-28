@@ -206,8 +206,13 @@ void MediaController::Stop() {
 }
 
 void MediaController::SetVolume(double aVolume) {
+  const bool wasAudible = IsAudible();
   double volume = std::clamp(aVolume, 0.0, 1.0);
+  mVolume = volume;
   LOG("SetVolume: {}, ClampedVolume: {}", aVolume, volume);
+  if (IsAudible() != wasAudible) {
+    DispatchAsyncEvent(u"audiblechange"_ns);
+  }
   UpdateMediaControlActionToContentMediaIfNeeded(
       MediaControlAction(MediaControlKey::Setvolume,
                          MediaControlActionParams::FromVolume(volume)));
@@ -248,7 +253,7 @@ bool MediaController::IsMuted() const { return mIsMuted; }
 uint64_t MediaController::Id() const { return mTopLevelBrowsingContextId; }
 
 bool MediaController::IsAudible() const {
-  return !mIsMuted && IsMediaAudible();
+  return !mIsMuted && mVolume > 0 && IsMediaAudible();
 }
 
 bool MediaController::IsPlaying() const { return IsMediaPlaying(); }

@@ -2,6 +2,113 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+function initTabVolumePopup(tabVolumeMenu) {
+  const volumeSlider = tabVolumeMenu.querySelector("#tabVolumeControl");
+  const volumeLabel = tabVolumeMenu.querySelector("#tabVolumeLabel");
+
+  const UNITY_SLIDER = 100;
+  const MAX_SLIDER = 300;
+  const ATTENUATION_EXPONENT = 2.5;
+  const MAX_BOOST_DB = 24;
+  const DB_PER_LOUDNESS_DOUBLING = 10;
+  const UPDATE_THROTTLE_MS = 32;
+
+  // Maps slider [0, 300] to linear amplitude gain with unity (1.0) at 100:
+  // - [0, 100]: Power-law taper (s / 100)^2.5 so perceived loudness scales
+  //   smoothly down to silence instead of bunching near the bottom.
+  // - (100, 300]: Linear-in-dB boost up to +24 dB (10^(dB / 20)) so equal
+  //   slider travel produces equal perceptual loudness steps.
+  function sliderToGain(sliderValue) {
+    if (sliderValue <= 0) {
+      return 0;
+    }
+    if (sliderValue <= UNITY_SLIDER) {
+      return Math.pow(sliderValue / UNITY_SLIDER, ATTENUATION_EXPONENT);
+    }
+    const boostFraction =
+      (sliderValue - UNITY_SLIDER) / (MAX_SLIDER - UNITY_SLIDER);
+    const db = boostFraction * MAX_BOOST_DB;
+    return Math.pow(10, db / 20);
+  }
+
+  function gainToSlider(gain) {
+    if (gain <= 0) {
+      return 0;
+    }
+    if (gain <= 1) {
+      return UNITY_SLIDER * Math.pow(gain, 1 / ATTENUATION_EXPONENT);
+    }
+    const db = 20 * Math.log10(gain);
+    const boostFraction = Math.min(1, db / MAX_BOOST_DB);
+    return UNITY_SLIDER + boostFraction * (MAX_SLIDER - UNITY_SLIDER);
+  }
+
+  function sliderToPerceivedPercent(sliderValue) {
+    if (sliderValue <= UNITY_SLIDER) {
+      return Math.round(sliderValue);
+    }
+    const boostFraction =
+      (sliderValue - UNITY_SLIDER) / (MAX_SLIDER - UNITY_SLIDER);
+    const db = boostFraction * MAX_BOOST_DB;
+    return Math.round(100 * Math.pow(2, db / DB_PER_LOUDNESS_DOUBLING));
+  }
+
+  let tab = null;
+  let timerId = null;
+  let pendingGain = null;
+
+  function flushPendingVolume() {
+    if (timerId !== null) {
+      clearTimeout(timerId);
+      timerId = null;
+    }
+    if (tab && pendingGain !== null) {
+      tab.setAudioVolume(pendingGain);
+      pendingGain = null;
+    }
+  }
+
+  function onThrottleTick() {
+    timerId = null;
+    if (tab && pendingGain !== null) {
+      const gainToApply = pendingGain;
+      pendingGain = null;
+      tab.setAudioVolume(gainToApply);
+      timerId = setTimeout(onThrottleTick, UPDATE_THROTTLE_MS);
+    }
+  }
+
+  tabVolumeMenu.addEventListener("popupshowing", () => {
+    tab = tabVolumeMenu.triggerNode.closest("tab");
+    const sliderValue = Math.round(gainToSlider(tab.getAudioVolume()));
+    volumeSlider.value = sliderValue;
+    volumeLabel.setAttribute(
+      "value",
+      sliderToPerceivedPercent(sliderValue) + "%"
+    );
+  });
+  tabVolumeMenu.addEventListener("popuphidden", () => {
+    flushPendingVolume();
+    tab = null;
+  });
+
+  volumeSlider.addEventListener("input", event => {
+    const sliderValue = parseFloat(event.target.value);
+    volumeLabel.setAttribute(
+      "value",
+      sliderToPerceivedPercent(sliderValue) + "%"
+    );
+
+    const gain = sliderToGain(sliderValue);
+    if (timerId === null) {
+      tab?.setAudioVolume(gain);
+      timerId = setTimeout(onThrottleTick, UPDATE_THROTTLE_MS);
+    } else {
+      pendingGain = gain;
+    }
+  });
+}
+
 document.addEventListener(
   "DOMContentLoaded",
   () => {
@@ -526,6 +633,8 @@ document.addEventListener(
           break;
       }
     });
+
+    initTabVolumePopup(document.getElementById("tabVolumeMenu"));
 
     const userContextIcons = document.getElementById("userContext-icons");
     userContextIcons.addEventListener("click", event => {

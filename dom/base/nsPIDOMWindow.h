@@ -774,6 +774,7 @@ class nsPIDOMWindowOuter : public mozIDOMWindowProxy {
 
   // Audio API
   bool GetAudioMuted() const;
+  float GetAudioVolume() const;
 
   // No longer to delay media from starting for this window.
   void ActivateMediaComponents();

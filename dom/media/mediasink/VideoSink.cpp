@@ -147,6 +147,12 @@ void VideoSink::SetVolume(double aVolume) {
   mAudioSink->SetVolume(aVolume);
 }
 
+void VideoSink::SetAudioGain(double aAudioGain) {
+  AssertOwnerThread();
+
+  mAudioSink->SetAudioGain(aAudioGain);
+}
+
 void VideoSink::SetStreamName(const nsAString& aStreamName) {
   AssertOwnerThread();
 

@@ -312,7 +312,7 @@ class AudioStream final {
    public:
     // Attempt to acquire aFrames frames of audio, and returns the number of
     // frames successfuly acquired.
-    virtual uint32_t PopFrames(AudioDataValue* aAudio, uint32_t aFrames,
+    virtual uint32_t PopFrames(AudioDataValue* aAudio, uint32_t aFrames, float aGain,
                                bool aAudioThreadChanged) = 0;
     // Return true if no more data will be added to the source.
     virtual bool Ended() const = 0;
@@ -356,6 +356,8 @@ class AudioStream final {
   // Set the current volume of the audio playback. This is a value from
   // 0 (meaning muted) to 1 (meaning full volume).  Thread-safe.
   void SetVolume(double aVolume);
+
+  void SetGain(float aGain);
 
   void SetStreamName(const nsAString& aStreamName);
 
@@ -482,6 +484,8 @@ class AudioStream final {
   // Contains the id of the audio thread, from profiler_get_thread_id.
   std::atomic<ProfilerThreadId> mAudioThreadId;
   const bool mSandboxed = false;
+
+  std::atomic<float> mGain;
 
   MozPromiseHolder<MediaSink::EndedPromise> mEndedPromise
       MOZ_GUARDED_BY(mMonitor);

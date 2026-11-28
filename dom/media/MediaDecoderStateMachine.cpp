@@ -3549,7 +3549,7 @@ already_AddRefed<MediaSink> MediaDecoderStateMachine::CreateAudioSink() {
     return audioSink;
   };
   return MakeAndAddRef<AudioSinkWrapper>(
-      mTaskQueue, mAudioQueue, std::move(audioSinkCreator), mVolume,
+      mTaskQueue, mAudioQueue, std::move(audioSinkCreator), mVolume, mAudioGain,
       mPlaybackRate, mPreservesPitch, mSinkDevice.Ref());
 }
 
@@ -3806,6 +3806,15 @@ void MediaDecoderStateMachine::VolumeChanged() {
                        nsPrintfCString("%f", mVolume.Ref()));
   MOZ_ASSERT(OnTaskQueue());
   mMediaSink->SetVolume(mVolume);
+}
+
+void MediaDecoderStateMachine::AudioGainChanged() {
+  AUTO_PROFILER_LABEL("MediaDecoderStateMachine::AudioGainChanged",
+                      MEDIA_PLAYBACK);
+  PROFILER_MARKER_TEXT("MDSM::AudioGainChanged", MEDIA_PLAYBACK, {},
+                       nsPrintfCString("%f", mAudioGain.Ref()));
+  MOZ_ASSERT(OnTaskQueue());
+  mMediaSink->SetAudioGain(mAudioGain);
 }
 
 RefPtr<ShutdownPromise> MediaDecoderStateMachine::Shutdown() {

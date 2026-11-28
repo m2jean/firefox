@@ -245,6 +245,7 @@ class MediaController final : public DOMEventTargetHelper,
   bool mIsActive = false;
   bool mShutdown = false;
   bool mIsMuted = false;
+  double mVolume = 1.0;
   bool mIsInPictureInPictureMode = false;
   bool mIsInFullScreenMode = false;
 

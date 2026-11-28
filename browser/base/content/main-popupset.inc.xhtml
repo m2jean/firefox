@@ -799,6 +799,14 @@
     <menuseparator id="blockedPopupsSeparator"/>
   </menupopup>
 
+  <menupopup id="tabVolumeMenu">
+    <!-- Can't really create a popup with an empty element that overlaps with the tab. The popup window is sized to the whole panel so the empty part either won't be counted as part of the popup, or is included as part of the panel so not transparent -->
+    <toolbaritem closemenu="none" style="align-items: center;">
+        <html:input id="tabVolumeControl" type="range" min="0" max="300" value="100" style="width: 100px;"/>
+        <label id="tabVolumeLabel" value="100%" /><!-- Put the label after so its size changing doesn't move the slider -->
+    </toolbaritem>
+  </menupopup>
+
   <menupopup id="contentAreaContextMenu"
 # read by macOS cocoa code to enable the "services" menu here:
              showservicesmenu="true">
