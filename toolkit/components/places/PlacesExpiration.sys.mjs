@@ -159,6 +159,12 @@ const EXPIRATION_QUERIES = {
       WHERE visit_count = 1 AND LENGTH(url) > 255
       ORDER BY visit_date ASC
       LIMIT :limit_visits`,
+    get disabled() {
+      return Services.prefs.getBoolPref(
+        "places.history.expiration.keep_forever",
+        false
+      );
+    },
     actions:
       ACTION.TIMED_OVERLIMIT |
       ACTION.IDLE_DIRTY |
@@ -180,6 +186,12 @@ const EXPIRATION_QUERIES = {
           AND visit_date < strftime('%s','now','localtime','start of day','-7 days','utc') * 1000000
           ORDER BY v.visit_date ASC
           LIMIT :limit_visits`,
+    get disabled() {
+      return Services.prefs.getBoolPref(
+        "places.history.expiration.keep_forever",
+        false
+      );
+    },
     actions:
       ACTION.TIMED_OVERLIMIT |
       ACTION.IDLE_DIRTY |
@@ -192,6 +204,12 @@ const EXPIRATION_QUERIES = {
     sql: `DELETE FROM moz_historyvisits WHERE id IN (
             SELECT v_id FROM expiration_notify WHERE v_id NOTNULL
           )`,
+    get disabled() {
+      return Services.prefs.getBoolPref(
+        "places.history.expiration.keep_forever",
+        false
+      );
+    },
     actions:
       ACTION.TIMED_OVERLIMIT |
       ACTION.IDLE_DIRTY |
