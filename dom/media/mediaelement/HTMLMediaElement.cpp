@@ -479,6 +479,7 @@ class HTMLMediaElement::MediaControlKeyListener final
   }
 
   void Shutdown() {
+    NotifyPotentiallyPlayingStopped();
     StopIfNeeded();
     if (!mControlAgent) {
       return;
@@ -527,6 +528,58 @@ class HTMLMediaElement::MediaControlKeyListener final
       updater->SetIsInPictureInPictureMode(mOwnerBrowsingContextId,
                                            mIsPictureInPictureEnabled);
     }
+  }
+
+  // Report whether the owner is potentially playing (i.e. presenting media),
+  // regardless of its audibility. Unlike the playback/audible notifications
+  // above, this is not gated on the listener being started, because we want to
+  // know about silent/muted media too. The state is aggregated per browsing
+  // context in the parent process to drive tab UI.
+  void UpdatePotentiallyPlayingState() {
+    MOZ_ASSERT(NS_IsMainThread());
+    if (!Owner()) {
+      return;
+    }
+    const bool isPotentiallyPlaying = Owner()->IsPotentiallyPlaying();
+    BrowsingContext* currentBC = GetCurrentBrowsingContext();
+    const uint64_t currentBCId = currentBC ? currentBC->Id() : 0;
+    // If we previously reported "true" to a different browsing context (e.g. the
+    // media element was moved), clear that state first.
+    if (mIsPotentiallyPlaying &&
+        (!isPotentiallyPlaying || currentBCId != mPotentiallyPlayingBCId)) {
+      RefPtr<BrowsingContext> prevBC =
+          BrowsingContext::Get(mPotentiallyPlayingBCId);
+      if (RefPtr<IMediaInfoUpdater> updater =
+              ContentMediaAgent::Get(prevBC)) {
+        updater->NotifyMediaPotentiallyPlayingChanged(mPotentiallyPlayingBCId,
+                                                      false);
+      }
+      mIsPotentiallyPlaying = false;
+    }
+    if (isPotentiallyPlaying && !mIsPotentiallyPlaying && currentBC) {
+      if (RefPtr<IMediaInfoUpdater> updater =
+              ContentMediaAgent::Get(currentBC)) {
+        updater->NotifyMediaPotentiallyPlayingChanged(currentBCId, true);
+        mIsPotentiallyPlaying = true;
+        mPotentiallyPlayingBCId = currentBCId;
+      }
+    }
+  }
+
+  // Force reporting that the owner is no longer potentially playing. Used on
+  // teardown paths where the owner's state can no longer be trusted.
+  void NotifyPotentiallyPlayingStopped() {
+    MOZ_ASSERT(NS_IsMainThread());
+    if (!mIsPotentiallyPlaying) {
+      return;
+    }
+    RefPtr<BrowsingContext> prevBC =
+        BrowsingContext::Get(mPotentiallyPlayingBCId);
+    if (RefPtr<IMediaInfoUpdater> updater = ContentMediaAgent::Get(prevBC)) {
+      updater->NotifyMediaPotentiallyPlayingChanged(mPotentiallyPlayingBCId,
+                                                    false);
+    }
+    mIsPotentiallyPlaying = false;
   }
 
   void HandleMediaKey(MediaControlKey aKey,
@@ -714,6 +767,8 @@ class HTMLMediaElement::MediaControlKeyListener final
   RefPtr<ContentMediaAgent> mControlAgent;
   bool mIsPictureInPictureEnabled = false;
   bool mIsOwnerAudible = false;
+  bool mIsPotentiallyPlaying = false;
+  uint64_t mPotentiallyPlayingBCId = 0;
   // The control type the listener registered with; set when the agent is
   // initialized and used to route audibility notifications and receiver
   // removal. Uncontrollable sources report audibility but not playback state.
@@ -1757,7 +1812,7 @@ class HTMLMediaElement::AudioChannelAgentCallback final
 
   explicit AudioChannelAgentCallback(HTMLMediaElement* aOwner)
       : mOwner(aOwner),
-        mAudioChannelVolume(1.0),
+        mWindowAudioVolume(1.0),
         mPlayingThroughTheAudioChannel(false),
         mIsOwnerAudible(IsOwnerAudible()),
         mIsShutDown(false) {
@@ -1788,7 +1843,7 @@ class HTMLMediaElement::AudioChannelAgentCallback final
     UpdateAudioChannelPlayingState();
   }
 
-  NS_IMETHODIMP WindowVolumeChanged(float aVolume, bool aMuted) override {
+  NS_IMETHODIMP WindowVolumeChanged(float aVolume, bool aMuted) override { // Can repurpose the volume here
     MOZ_ASSERT(mAudioChannelAgent);
 
     MOZ_LOG_FMT(
@@ -1797,9 +1852,10 @@ class HTMLMediaElement::AudioChannelAgentCallback final
         "this = {}, aVolume = {}, aMuted = {}\n",
         fmt::ptr(this), aVolume, aMuted ? "true" : "false");
 
-    if (mAudioChannelVolume != aVolume) {
-      mAudioChannelVolume = aVolume;
-      mOwner->SetVolumeInternal();
+    // Instead of updating the media element's volume, update the new property audio gain
+    if (mWindowAudioVolume != aVolume) {
+      mWindowAudioVolume = aVolume;
+      mOwner->SetAudioGain(mWindowAudioVolume);
     }
 
     const uint32_t muted = mOwner->mMuted;
@@ -1865,7 +1921,7 @@ class HTMLMediaElement::AudioChannelAgentCallback final
 
   float GetEffectiveVolume() const {
     MOZ_ASSERT(!mIsShutDown);
-    return static_cast<float>(mOwner->Volume()) * mAudioChannelVolume;
+    return static_cast<float>(mOwner->Volume()); // * mWindowAudioVolume;
   }
 
  private:
@@ -1975,7 +2031,7 @@ class HTMLMediaElement::AudioChannelAgentCallback final
   HTMLMediaElement* mOwner;
 
   // The audio channel volume
-  float mAudioChannelVolume;
+  float mWindowAudioVolume;
   // Is this media element playing?
   bool mPlayingThroughTheAudioChannel;
   // Indicate whether media element is audible for users.
@@ -3561,7 +3617,7 @@ MediaResult HTMLMediaElement::LoadResource(
   LOG(LogLevel::Debug, ("{} LoadResource", fmt::ptr(this)));
   if (mMediaSource) {
     MediaDecoderInit decoderInit(
-        this, this, mMuted ? 0.0 : mVolume, mPreservesPitch,
+        this, this, mMuted ? 0.0 : mVolume, mAudioGain, mPreservesPitch,
         ClampPlaybackRate(mPlaybackRate),
         mPreloadAction == HTMLMediaElement::PRELOAD_METADATA, mHasSuspendTaint,
         HasAttr(nsGkAtoms::loop),
@@ -4004,12 +4060,27 @@ void HTMLMediaElement::SetVolumeInternal() {
   if (mDecoder) {
     mDecoder->SetVolume(effectiveVolume);
   } else if (mMediaStreamRenderer) {
-    mMediaStreamRenderer->SetAudioOutputVolume(effectiveVolume);
+    mMediaStreamRenderer->SetAudioOutputVolume(
+        effectiveVolume * static_cast<float>(mAudioGain));
   }
 
   NotifyAudioPlaybackChanged(
       AudioChannelService::AudibleChangedReasons::eVolumeChanged);
   mEffectiveVolumeChangeEvent.Notify(effectiveVolume);
+}
+
+void HTMLMediaElement::SetAudioGain(double aGain) {
+  if (mAudioGain == aGain) {
+    return;
+  }
+  mAudioGain = aGain;
+
+  if (mDecoder) {
+    mDecoder->SetAudioGain(aGain);
+  } else if (mMediaStreamRenderer) {
+    mMediaStreamRenderer->SetAudioOutputVolume(
+        ComputedVolume() * static_cast<float>(mAudioGain));
+  }
 }
 
 static const char* MutedReasonToStr(HTMLMediaElement::MutedReasons aReason) {
@@ -5062,6 +5133,11 @@ void HTMLMediaElement::Init() {
   mWatchManager.Watch(mPaused, &HTMLMediaElement::UpdateOutputTracksMuting);
   mWatchManager.Watch(
       mPaused, &HTMLMediaElement::NotifyMediaControlPlaybackStateChanged);
+  mWatchManager.Watch(
+      mPaused, &HTMLMediaElement::UpdateMediaControlPotentiallyPlayingState);
+  mWatchManager.Watch(
+      mReadyState,
+      &HTMLMediaElement::UpdateMediaControlPotentiallyPlayingState);
   mWatchManager.Watch(mReadyState, &HTMLMediaElement::UpdateOutputTracksMuting);
 
   mWatchManager.Watch(mTracksCaptured,
@@ -5077,9 +5153,12 @@ void HTMLMediaElement::Init() {
   mWatchManager.Watch(mSrcStreamPlaybackEnded,
                       &HTMLMediaElement::UpdateReadyStateInternal);
 
-  ErrorResult rv;
+  mWatchManager.Watch(
+      mSrcStreamPlaybackEnded,
+      &HTMLMediaElement::UpdateMediaControlPotentiallyPlayingState);
 
   double defaultVolume = Preferences::GetFloat("media.default_volume", 1.0);
+  ErrorResult rv;
   SetVolume(defaultVolume, rv);
 
   RegisterActivityObserver();
@@ -5893,6 +5972,8 @@ void HTMLMediaElement::UnbindFromTree(UnbindContext& aContext) {
                                if (!self->IsInComposedDoc()) {
                                  self->PauseInternal();
                                  self->mMediaControlKeyListener->StopIfNeeded();
+                                 self->mMediaControlKeyListener
+                                     ->NotifyPotentiallyPlayingStopped();
                                }
                              });
   RunInStableState(task);
@@ -5971,7 +6052,7 @@ nsresult HTMLMediaElement::InitializeDecoderAsClone(
   AssertReadyStateIsNothing();
 
   MediaDecoderInit decoderInit(
-      this, this, mMuted ? 0.0 : mVolume, mPreservesPitch,
+      this, this, mMuted ? 0.0 : mVolume, mAudioGain, mPreservesPitch,
       ClampPlaybackRate(mPlaybackRate),
       mPreloadAction == HTMLMediaElement::PRELOAD_METADATA, mHasSuspendTaint,
       HasAttr(nsGkAtoms::loop), aOriginal->ContainerType());
@@ -6052,7 +6133,7 @@ nsresult HTMLMediaElement::InitializeDecoderForChannel(
   }
 
   MediaDecoderInit decoderInit(
-      this, this, mMuted ? 0.0 : mVolume, mPreservesPitch,
+      this, this, mMuted ? 0.0 : mVolume, mAudioGain, mPreservesPitch,
       ClampPlaybackRate(mPlaybackRate),
       mPreloadAction == HTMLMediaElement::PRELOAD_METADATA, mHasSuspendTaint,
       HasAttr(nsGkAtoms::loop), *containerType);
@@ -8968,6 +9049,10 @@ void HTMLMediaElement::NotifyMediaControlPlaybackStateChanged() {
   } else {
     mMediaControlKeyListener->NotifyMediaStartedPlaying();
   }
+}
+
+void HTMLMediaElement::UpdateMediaControlPotentiallyPlayingState() {
+  mMediaControlKeyListener->UpdatePotentiallyPlayingState();
 }
 
 bool HTMLMediaElement::IsInFullScreen() const {

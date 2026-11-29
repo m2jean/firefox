@@ -164,6 +164,7 @@ AudioStream::AudioStream(DataSource& aSource, uint32_t aInRate,
       mDataSource(aSource),
       mAudioThreadId(ProfilerThreadId{}),
       mSandboxed(CubebUtils::SandboxEnabled()),
+      mGain(1.0f),
       mPlaybackComplete(false),
       mPlaybackRate(1.0f),
       mPreservesPitch(true),
@@ -261,6 +262,10 @@ void AudioStream::PrimeTimeStretcher() {
     }
     drained += received;
   }
+}
+
+void AudioStream::SetGain(float aGain) {
+  mGain = aGain;
 }
 
 nsresult AudioStream::SetPlaybackRate(double aPlaybackRate) {
@@ -659,7 +664,7 @@ uint32_t AudioStream::GetUnprocessed(AudioBufferWriter& aWriter) {
   }
 
   while (aWriter.Available() > 0) {
-    uint32_t count = mDataSource.PopFrames(aWriter.Ptr(), aWriter.Available(),
+    uint32_t count = mDataSource.PopFrames(aWriter.Ptr(), aWriter.Available(), mGain,
                                            mAudioThreadChanged);
     if (count == 0) {
       break;
@@ -703,7 +708,7 @@ uint32_t AudioStream::GetTimeStretched(AudioBufferWriter& aWriter) {
     buf.SetLength(size.value());
     // ensure no variable channel count or something like that
     uint32_t count =
-        mDataSource.PopFrames(buf.Elements(), toPopFrames, mAudioThreadChanged);
+        mDataSource.PopFrames(buf.Elements(), toPopFrames, mGain, mAudioThreadChanged);
     if (count == 0) {
       break;
     }

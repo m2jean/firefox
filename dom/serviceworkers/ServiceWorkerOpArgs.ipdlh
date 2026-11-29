@@ -64,6 +64,10 @@ struct ServiceWorkerPushSubscriptionChangeEventOpArgs {
 struct ServiceWorkerNotificationClickEventOpArgs {
   IPCNotification notification;
   nsString action;
+  // Container (userContextId) chosen from Firefox's own notification UI, in
+  // which any window the notificationclick handler opens should land. 0 means
+  // no override (a normal click).
+  uint32_t userContextId;
 };
 
 struct ServiceWorkerNotificationCloseEventOpArgs {

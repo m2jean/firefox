@@ -329,6 +329,31 @@ void MediaStatusManager::NotifyMediaPlaybackChanged(uint64_t aBrowsingContextId,
   }
 }
 
+void MediaStatusManager::NotifyMediaPotentiallyPlayingChanged(
+    uint64_t aBrowsingContextId, bool aIsPotentiallyPlaying) {
+  LOG("NotifyMediaPotentiallyPlayingChanged %s for context %" PRIu64,
+      aIsPotentiallyPlaying ? "true" : "false", aBrowsingContextId);
+  const bool wasPlaying = IsAnyMediaPotentiallyPlaying();
+  uint32_t& count =
+      mPotentiallyPlayingPerContext.LookupOrInsert(aBrowsingContextId, 0);
+  if (aIsPotentiallyPlaying) {
+    count++;
+  } else if (count > 0) {
+    count--;
+  }
+  if (count == 0) {
+    mPotentiallyPlayingPerContext.Remove(aBrowsingContextId);
+  }
+  const bool isPlaying = IsAnyMediaPotentiallyPlaying();
+  if (isPlaying != wasPlaying) {
+    mPotentiallyPlayingChangedEvent.Notify(isPlaying);
+  }
+}
+
+bool MediaStatusManager::IsAnyMediaPotentiallyPlaying() const {
+  return !mPotentiallyPlayingPerContext.IsEmpty();
+}
+
 void MediaStatusManager::SetGuessedPlayState(MediaSessionPlaybackState aState) {
   if (aState == mGuessedPlaybackState) {
     return;

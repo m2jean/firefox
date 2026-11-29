@@ -2,6 +2,113 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+function initTabVolumePopup(tabVolumeMenu) {
+  const volumeSlider = tabVolumeMenu.querySelector("#tabVolumeControl");
+  const volumeLabel = tabVolumeMenu.querySelector("#tabVolumeLabel");
+
+  const UNITY_SLIDER = 100;
+  const MAX_SLIDER = 300;
+  const ATTENUATION_EXPONENT = 2.5;
+  const MAX_BOOST_DB = 24;
+  const DB_PER_LOUDNESS_DOUBLING = 10;
+  const UPDATE_THROTTLE_MS = 32;
+
+  // Maps slider [0, 300] to linear amplitude gain with unity (1.0) at 100:
+  // - [0, 100]: Power-law taper (s / 100)^2.5 so perceived loudness scales
+  //   smoothly down to silence instead of bunching near the bottom.
+  // - (100, 300]: Linear-in-dB boost up to +24 dB (10^(dB / 20)) so equal
+  //   slider travel produces equal perceptual loudness steps.
+  function sliderToGain(sliderValue) {
+    if (sliderValue <= 0) {
+      return 0;
+    }
+    if (sliderValue <= UNITY_SLIDER) {
+      return Math.pow(sliderValue / UNITY_SLIDER, ATTENUATION_EXPONENT);
+    }
+    const boostFraction =
+      (sliderValue - UNITY_SLIDER) / (MAX_SLIDER - UNITY_SLIDER);
+    const db = boostFraction * MAX_BOOST_DB;
+    return Math.pow(10, db / 20);
+  }
+
+  function gainToSlider(gain) {
+    if (gain <= 0) {
+      return 0;
+    }
+    if (gain <= 1) {
+      return UNITY_SLIDER * Math.pow(gain, 1 / ATTENUATION_EXPONENT);
+    }
+    const db = 20 * Math.log10(gain);
+    const boostFraction = Math.min(1, db / MAX_BOOST_DB);
+    return UNITY_SLIDER + boostFraction * (MAX_SLIDER - UNITY_SLIDER);
+  }
+
+  function sliderToPerceivedPercent(sliderValue) {
+    if (sliderValue <= UNITY_SLIDER) {
+      return Math.round(sliderValue);
+    }
+    const boostFraction =
+      (sliderValue - UNITY_SLIDER) / (MAX_SLIDER - UNITY_SLIDER);
+    const db = boostFraction * MAX_BOOST_DB;
+    return Math.round(100 * Math.pow(2, db / DB_PER_LOUDNESS_DOUBLING));
+  }
+
+  let tab = null;
+  let timerId = null;
+  let pendingGain = null;
+
+  function flushPendingVolume() {
+    if (timerId !== null) {
+      clearTimeout(timerId);
+      timerId = null;
+    }
+    if (tab && pendingGain !== null) {
+      tab.setAudioVolume(pendingGain);
+      pendingGain = null;
+    }
+  }
+
+  function onThrottleTick() {
+    timerId = null;
+    if (tab && pendingGain !== null) {
+      const gainToApply = pendingGain;
+      pendingGain = null;
+      tab.setAudioVolume(gainToApply);
+      timerId = setTimeout(onThrottleTick, UPDATE_THROTTLE_MS);
+    }
+  }
+
+  tabVolumeMenu.addEventListener("popupshowing", () => {
+    tab = tabVolumeMenu.triggerNode.closest("tab");
+    const sliderValue = Math.round(gainToSlider(tab.getAudioVolume()));
+    volumeSlider.value = sliderValue;
+    volumeLabel.setAttribute(
+      "value",
+      sliderToPerceivedPercent(sliderValue) + "%"
+    );
+  });
+  tabVolumeMenu.addEventListener("popuphidden", () => {
+    flushPendingVolume();
+    tab = null;
+  });
+
+  volumeSlider.addEventListener("input", event => {
+    const sliderValue = parseFloat(event.target.value);
+    volumeLabel.setAttribute(
+      "value",
+      sliderToPerceivedPercent(sliderValue) + "%"
+    );
+
+    const gain = sliderToGain(sliderValue);
+    if (timerId === null) {
+      tab?.setAudioVolume(gain);
+      timerId = setTimeout(onThrottleTick, UPDATE_THROTTLE_MS);
+    } else {
+      pendingGain = gain;
+    }
+  });
+}
+
 document.addEventListener(
   "DOMContentLoaded",
   () => {
@@ -527,6 +634,8 @@ document.addEventListener(
       }
     });
 
+    initTabVolumePopup(document.getElementById("tabVolumeMenu"));
+
     const userContextIcons = document.getElementById("userContext-icons");
     userContextIcons.addEventListener("click", event => {
       if (event.button !== 0) {
@@ -546,54 +655,6 @@ document.addEventListener(
     userContextIndicatorMenu.addEventListener("popuphidden", () => {
       userContextIcons.removeAttribute("open");
     });
-
-    const containerHistoryPopup = document.getElementById(
-      "sidebar-history-context-menu-container-popup"
-    );
-    containerHistoryPopup.addEventListener("command", event => {
-      PlacesUIUtils.openInContainerTab(event, "sidebar_history_context_menu");
-      Glean.browserUiInteraction.sidebarHistory.open_in_new_container_tab.add(
-        1
-      );
-    });
-    containerHistoryPopup.addEventListener("popupshowing", event =>
-      PlacesUIUtils.createContainerTabMenu(
-        event,
-        "sidebar_history_context_menu"
-      )
-    );
-
-    const containerSyncedTabsPopup = document.getElementById(
-      "sidebar-synced-tabs-context-menu-container-popup"
-    );
-    containerSyncedTabsPopup.addEventListener("command", event =>
-      PlacesUIUtils.openInContainerTab(
-        event,
-        "sidebar_synced_tabs_context_menu"
-      )
-    );
-    containerSyncedTabsPopup.addEventListener("popupshowing", event =>
-      PlacesUIUtils.createContainerTabMenu(
-        event,
-        "sidebar_synced_tabs_context_menu"
-      )
-    );
-
-    document
-      .getElementById("sidebar-bookmarks-context-container-tab-popup")
-      .addEventListener("popupshowing", event =>
-        PlacesUIUtils.createContainerTabMenu(
-          event,
-          "sidebar_bookmarks_context_menu"
-        )
-      );
-
-    document
-      .getElementById("context_reopenInContainerPopupMenu")
-      .addEventListener("command", event => {
-        // Handle commands on the descendant <menuitem>s with different containers.
-        TabContextMenu.reopenInContainer(event);
-      });
 
     // when pref browser.tabs.contextmenu.altstructure.enabled is enabled, the
     // group items live in the #context_addTabToGroup menu
@@ -660,9 +721,6 @@ document.addEventListener(
             }
           );
           break;
-        case "context_reopenInContainerPopupMenu":
-          TabContextMenu.createReopenInContainerMenu(event);
-          break;
         case "backForwardMenu":
           FillHistoryMenu(event);
           break;
@@ -692,12 +750,6 @@ document.addEventListener(
           break;
         case "dynamic-shortcut-tooltip":
           DynamicShortcutTooltip.updateText(event.target);
-          break;
-        case "SyncedTabsOpenSelectedInContainerTabMenu":
-          createUserContextMenu(event, {
-            isContextMenu: true,
-            containerSource: "synced_tabs_context_menu",
-          });
           break;
         case "unified-extensions-context-menu":
           gUnifiedExtensions.updateContextMenu(event.target, event);

@@ -184,6 +184,10 @@ places-view-sort-descending =
   .label = Z > A Sort Order
   .accesskey = Z
 
+places-view-show-visits =
+  .label = Show Individual Visits
+  .accesskey = I
+
 places-maintenance-button =
   .label = Import and Backup
   .tooltiptext = Import and backup your bookmarks

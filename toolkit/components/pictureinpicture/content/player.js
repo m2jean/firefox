@@ -111,6 +111,9 @@ function setIsPlayingState(isPlaying) {
 function setIsMutedState(isMuted) {
   Player.isMuted = isMuted;
 }
+function setTabMutedState(tabMuted) {
+  Player.tabMuted = tabMuted;
+}
 
 /**
  * Function to resize and reposition the PiP window
@@ -144,8 +147,8 @@ function setScrubberPosition(position) {
   Player.setScrubberPosition(position);
 }
 
-function setTimestamp(timeString) {
-  Player.setTimestamp(timeString);
+function setTimestamp(currentTime, duration) {
+  Player.setTimestamp(currentTime, duration);
 }
 
 function setVolume(volume) {
@@ -266,6 +269,12 @@ let Player = {
       : `pictureinpicture-fullscreen-btn2`;
     this.setupTooltip("fullscreen", strId, "fullscreenToggleShortcut");
 
+    let mediaController = wgp.browsingContext.mediaController;
+    mediaController.addEventListener("hasmediafocuschange", this);
+    mediaController.addEventListener("canhavemediafocuschange", this);
+    this.holder.classList.toggle("media-focused", mediaController.hasMediaFocus);
+    this.holder.classList.toggle("media-focus-disabled", !mediaController.canHaveMediaFocus);
+
     // Set the specific remoteType and browsingContextGroupID to use for the
     // initial about:blank load. The combination of these two properties will
     // ensure that the browser loads in the same process as our originating
@@ -372,7 +381,8 @@ let Player = {
       seekForwardButton.hidden = false;
 
       this.scrubber.hidden = false;
-      this.timestamp.hidden = false;
+      this.currentTime.hidden = false;
+      this.duration.hidden = false;
 
       if (Services.prefs.getBoolPref(PLAYBACK_SPEED_ENABLED_PREF, false)) {
         this.playbackRateButton.hidden = false;
@@ -400,11 +410,13 @@ let Player = {
     // alwaysontop windows are not focused by default, so we have to do it
     // ourselves. We use requestAnimationFrame since we have to wait until the
     // window is visible before it can focus.
-    if (autoFocus) {
-      window.requestAnimationFrame(() => {
-        window.focus();
-      });
-    }
+    
+    // don't focus when opening pip
+    // if (autoFocus) {
+    //   window.requestAnimationFrame(() => {
+    //     window.focus();
+    //   });
+    // }
 
     let fontSize = Services.prefs.getCharPref(
       TEXT_TRACK_FONT_SIZE_PREF,
@@ -448,6 +460,19 @@ let Player = {
         if (event.button !== 1 && event.button !== 2) {
           this.onClick(event);
           this.controls.removeAttribute(KEYING_ATTRIBUTE);
+        }
+        else if (event.button == 2 && event.target.id == "unpip") { // right click
+          PictureInPicture.focusTab(window);
+        }
+        else if (event.button == 2 && event.target.id == "audio") { // right click
+          PictureInPicture.toggleMuteAudioOnTab(window);
+        }
+        // [gix-merge-insert-order: 10]
+        else if (event.button == 1 && event.target.id == "playpause") { // middle click
+          PictureInPicture.setCanHaveMediaFocus(window, this.holder.classList.contains("media-focus-disabled"));
+        }
+        else if (event.button == 2 && event.target.id == "playpause") { // right click
+          PictureInPicture.requestMediaFocus(window);
         }
         break;
       }
@@ -641,6 +666,18 @@ let Player = {
         this.togglePlaybackRatePanel({ forceHide: true });
         break;
       }
+      
+      case "hasmediafocuschange": {
+        let mediaController = event.target;
+        this.holder.classList.toggle("media-focused", mediaController.hasMediaFocus);
+        break;
+      }
+
+      case "canhavemediafocuschange": {
+        let mediaController = event.target;
+        this.holder.classList.toggle("media-focus-disabled", !mediaController.canHaveMediaFocus);
+        break;
+      }
     }
   },
 
@@ -743,9 +780,19 @@ let Player = {
     this.seekForward.hidden = value === undefined;
   },
 
-  setTimestamp(timestamp) {
-    this.timestamp.textContent = timestamp;
-    this.timestamp.hidden = timestamp === undefined;
+  setTimestamp(currentTime, duration) {
+    if (currentTime && duration) {
+      this.currentTime.textContent = currentTime;
+      this.currentTime.hidden = false;
+      this.duration.textContent = " / " + duration;
+      this.duration.hidden = false;
+    }
+    else {
+      this.currentTime.textContent = undefined;
+      this.currentTime.hidden = true;
+      this.duration.textContent = undefined;
+      this.duration.hidden = true;
+    }
   },
 
   setVolume(volume) {
@@ -1448,6 +1495,11 @@ let Player = {
     this.closePipWindow({ reason: "Shortcut" });
   },
 
+  get holder() {
+    delete this.holder;
+    return (this.holder = document.getElementById("holder"));
+  },
+
   /**
    * Get the visible control preceding another button, wrapping around
    * if needed. For example, if the next preceding button is at the top
@@ -1496,9 +1548,14 @@ let Player = {
     return (this.audioScrubber = document.getElementById("audio-scrubber"));
   },
 
-  get timestamp() {
-    delete this.timestamp;
-    return (this.timestamp = document.getElementById("timestamp"));
+  get currentTime() {
+    delete this.currentTime;
+    return (this.currentTime = document.getElementById("currentTime"));
+  },
+
+  get duration() {
+    delete this.duration;
+    return (this.duration = document.getElementById("duration"));
   },
 
   get controlsBottom() {
@@ -1628,6 +1685,15 @@ let Player = {
       : `pictureinpicture-mute-btn`;
     let shortcutId = isMuted ? "unMuteShortcut" : "muteShortcut";
     this.setupTooltip("audio", strId, shortcutId);
+  },
+
+  _tabMuted: false,
+  get tabMuted() {
+    return this._tabMuted;
+  },
+  set tabMuted(tabMuted) {
+    this._tabMuted = tabMuted;
+    this.controls.classList.toggle("tab-muted", tabMuted);
   },
 
   /**

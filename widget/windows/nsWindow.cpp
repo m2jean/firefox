@@ -1029,6 +1029,13 @@ nsresult nsWindow::Create(nsIWidget* aParent, const LayoutDeviceIntRect& aRect,
     }
   }
 
+  if (mPiPType == PiPType::MediaPiP) {
+    // WS_EX_TOOLWINDOW keeps the window out of the taskbar structurally, so it
+    // stays hidden across an explorer.exe restart (unlike WS_EX_NOACTIVATE's
+    // taskbar exclusion, which is only a shell default).
+    desiredStyles.ex |= WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW;
+  }
+
   const wchar_t* className = ChooseWindowClass(mWindowType);
 
   // Take specific actions when creating the first top-level window
@@ -2476,8 +2483,10 @@ void nsWindow::SetFocus(Raise aRaise, mozilla::dom::CallerType aCallerType) {
 #endif
   // Uniconify, if necessary
   HWND toplevelWnd = WinUtils::GetTopLevelHWND(mWnd);
-  if (aRaise == Raise::Yes && ::IsIconic(toplevelWnd)) {
-    ::ShowWindow(toplevelWnd, SW_RESTORE);
+  if (aRaise == Raise::Yes) {
+    if (::IsIconic(toplevelWnd))
+      ::ShowWindow(toplevelWnd, SW_RESTORE);
+    ::SetForegroundWindow(toplevelWnd);
   }
   // The file picker disables our root window while a native modal dialog is
   // up, and ::SetFocus cannot activate a disabled window. Activate the dialog
@@ -2499,8 +2508,12 @@ void nsWindow::SetFocus(Raise aRaise, mozilla::dom::CallerType aCallerType) {
     }
     return;
   }
-  ::SetFocus(mWnd);
+
+  if (mPiPType != PiPType::MediaPiP) {
+    ::SetFocus(mWnd);
+  }
 }
+
 
 /**************************************************************
  *
@@ -5859,7 +5872,8 @@ bool nsWindow::ProcessMessageInternal(UINT msg, WPARAM& wParam, LPARAM& lParam,
       // should still allow the mouse event to be fired, so the return value
       // is set to MA_NOACTIVATE. But if the owner isn't the frontmost window,
       // just use default processing so that the window is activated.
-      if (IsPopup() && IsOwnerForegroundWindow()) {
+      if (mPiPType == PiPType::MediaPiP ||
+          (IsPopup() && IsOwnerForegroundWindow())) {
         *aRetValue = MA_NOACTIVATE;
         result = true;
       }
@@ -5904,6 +5918,10 @@ bool nsWindow::ProcessMessageInternal(UINT msg, WPARAM& wParam, LPARAM& lParam,
         DispatchFocusToTopLevelWindow(true);
       }
       TaskbarConcealer::OnFocusAcquired(this);
+
+      if (mPiPType == PiPType::MediaPiP && wParam != NULL) {
+        ::SetFocus(HWND(wParam));
+      }
     } break;
 
     case WM_KILLFOCUS:

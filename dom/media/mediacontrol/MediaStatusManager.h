@@ -75,6 +75,16 @@ class IMediaInfoUpdater {
   virtual void NotifyMediaPlaybackChanged(uint64_t aBrowsingContextId,
                                           MediaPlaybackState aState) = 0;
 
+  // Use this method to update whether a media element is potentially playing
+  // (in the HTML sense) within the given browsing context, regardless of its
+  // audible state. Unlike `NotifyMediaPlaybackChanged`, this is not gated on
+  // audibility or controllability, so it also accounts for silent or muted
+  // media. Each `true`/`false` notification represents a single media element
+  // transitioning into/out of the potentially-playing state and MUST be
+  // balanced.
+  virtual void NotifyMediaPotentiallyPlayingChanged(
+      uint64_t aBrowsingContextId, bool aIsPotentiallyPlaying) = 0;
+
   // Use this method to update the audible state of controlled media, and MUST
   // follow the following rules in which `audible` and `inaudible` should be a
   // pair. `inaudible` should always be notified after `audible`. When audible
@@ -160,6 +170,8 @@ class MediaStatusManager : public IMediaInfoUpdater {
   // IMediaInfoUpdater's methods
   void NotifyMediaPlaybackChanged(uint64_t aBrowsingContextId,
                                   MediaPlaybackState aState) override;
+  void NotifyMediaPotentiallyPlayingChanged(
+      uint64_t aBrowsingContextId, bool aIsPotentiallyPlaying) override;
   void NotifyMediaAudibleChanged(
       uint64_t aBrowsingContextId, MediaAudibleState aState,
       ControlType aType = ControlType::eControllable,
@@ -195,6 +207,11 @@ class MediaStatusManager : public IMediaInfoUpdater {
   bool IsMediaPlaying() const;
   bool IsAnyMediaBeingControlled() const;
 
+  // Returns true if any media element within the tab is potentially playing
+  // (regardless of its audible state). This is tracked independently from the
+  // controllable-media playback state used by `IsMediaPlaying()`.
+  bool IsAnyMediaPotentiallyPlaying() const;
+
   // Resolve the audio-session type for the given browsing context from its
   // currently audible sources. Returns Ambient when the browsing context has
   // no audible source.
@@ -216,6 +233,12 @@ class MediaStatusManager : public IMediaInfoUpdater {
 
   MediaEventSource<MediaSessionPlaybackState>& PlaybackChangedEvent() {
     return mPlaybackStateChangedEvent;
+  }
+
+  // This event is notified whenever the tab transitions between having and not
+  // having any potentially-playing media.
+  MediaEventSource<bool>& PotentiallyPlayingChangedEvent() {
+    return mPotentiallyPlayingChangedEvent;
   }
 
   // Return the actual playback state.
@@ -301,6 +324,12 @@ class MediaStatusManager : public IMediaInfoUpdater {
   MediaEventProducer<Maybe<PositionState>> mPositionStateChangedEvent;
   MediaEventProducer<MediaSessionPlaybackState> mPlaybackStateChangedEvent;
   MediaPlaybackStatus mPlaybackStatusDelegate;
+
+  // Maps a browsing context ID to the number of potentially-playing media
+  // elements it currently contains. Used to determine whether the tab has any
+  // potentially-playing media regardless of audibility.
+  nsTHashMap<nsUint64HashKey, uint32_t> mPotentiallyPlayingPerContext;
+  MediaEventProducer<bool> mPotentiallyPlayingChangedEvent;
 };
 
 }  // namespace mozilla::dom

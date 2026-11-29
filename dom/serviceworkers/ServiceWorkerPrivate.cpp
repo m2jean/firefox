@@ -1173,12 +1173,14 @@ nsresult ServiceWorkerPrivate::SendPushSubscriptionChangeEvent(
 }
 
 nsresult ServiceWorkerPrivate::SendNotificationClickEvent(
-    const IPCNotification& aNotification, const nsAString& aAction) {
+    const IPCNotification& aNotification, const nsAString& aAction,
+    uint32_t aUserContextId) {
   MOZ_ASSERT(NS_IsMainThread());
 
   ServiceWorkerNotificationClickEventOpArgs clickArgs;
   clickArgs.notification() = aNotification;
   clickArgs.action() = aAction;
+  clickArgs.userContextId() = aUserContextId;
 
   ServiceWorkerNotificationEventOpArgs args(std::move(clickArgs));
 

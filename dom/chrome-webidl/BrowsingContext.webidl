@@ -366,6 +366,8 @@ interface CanonicalBrowsingContext : BrowsingContext {
 
   undefined notifyStartDelayedAutoplayMedia();
 
+  [Throws] undefined notifyMediaVolumeChanged(float volume);
+
   readonly attribute nsISecureBrowserUI? secureBrowserUI;
 
   /**

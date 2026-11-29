@@ -93,6 +93,31 @@ void ContentMediaAgent::NotifyMediaPlaybackChanged(uint64_t aBrowsingContextId,
   }
 }
 
+void ContentMediaAgent::NotifyMediaPotentiallyPlayingChanged(
+    uint64_t aBrowsingContextId, bool aIsPotentiallyPlaying) {
+  MOZ_ASSERT(NS_IsMainThread());
+  RefPtr<BrowsingContext> bc = GetBrowsingContextForAgent(aBrowsingContextId);
+  if (!bc || bc->IsDiscarded()) {
+    return;
+  }
+
+  LOG("Notify media potentially playing %s in BC %" PRId64,
+      aIsPotentiallyPlaying ? "true" : "false", bc->Id());
+  if (XRE_IsContentProcess()) {
+    ContentChild* contentChild = ContentChild::GetSingleton();
+    (void)contentChild->SendNotifyMediaPotentiallyPlayingChanged(
+        bc, aIsPotentiallyPlaying);
+  } else {
+    // Currently this only happen when we disable e10s, otherwise all controlled
+    // media would be run in the content process.
+    if (RefPtr<IMediaInfoUpdater> updater =
+            bc->Canonical()->GetMediaController()) {
+      updater->NotifyMediaPotentiallyPlayingChanged(bc->Id(),
+                                                    aIsPotentiallyPlaying);
+    }
+  }
+}
+
 void ContentMediaAgent::NotifyMediaAudibleChanged(
     uint64_t aBrowsingContextId, MediaAudibleState aState, ControlType aType,
     AudioSessionType aSessionType) {

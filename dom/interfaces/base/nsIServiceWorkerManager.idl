@@ -302,7 +302,8 @@ interface nsIServiceWorkerManager : nsISupports
   void sendNotificationClickEvent(in ACString aOriginSuffix,
                                   in AString scope,
                                   in const_IPCNotificationRef aNotification,
-                                  in AString aAction);
+                                  in AString aAction,
+                                  in unsigned long aUserContextId);
 
   [noscript]
   void sendNotificationCloseEvent(in ACString aOriginSuffix,

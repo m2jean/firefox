@@ -423,6 +423,19 @@ class WorkerGlobalScope : public WorkerGlobalScopeBase {
 
   void ConsumeWindowInteraction();
 
+  // Container (userContextId) selected from Firefox's own notification UI in
+  // which a window opened during the current notificationclick dispatch should
+  // be created. Set/cleared alongside the notificationclick window-interaction
+  // grant (see ServiceWorkerOp's NotificationEventOp), so it is only active for
+  // the same time window during which Clients::OpenWindow accepts the call.
+  void SetNotificationClickUserContext(const Maybe<uint32_t>& aUserContextId) {
+    mNotificationClickUserContext = aUserContextId;
+  }
+
+  const Maybe<uint32_t>& GetNotificationClickUserContext() const {
+    return mNotificationClickUserContext;
+  }
+
   void StorageAccessPermissionGranted();
 
   virtual void OnDocumentVisible(bool aVisible) {}
@@ -453,6 +466,7 @@ class WorkerGlobalScope : public WorkerGlobalScopeBase {
   RefPtr<WebTaskSchedulerWorker> mWebTaskScheduler;
   RefPtr<TrustedTypePolicyFactory> mTrustedTypePolicyFactory;
   uint32_t mWindowInteractionsAllowed = 0;
+  Maybe<uint32_t> mNotificationClickUserContext;
   bool mIsEligibleForMessaging{true};
 };
 

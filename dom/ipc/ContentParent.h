@@ -1268,6 +1268,10 @@ class ContentParent final : public PContentParent,
       const MaybeDiscarded<BrowsingContext>& aContext,
       MediaPlaybackState aState);
 
+  mozilla::ipc::IPCResult RecvNotifyMediaPotentiallyPlayingChanged(
+      const MaybeDiscarded<BrowsingContext>& aContext,
+      bool aIsPotentiallyPlaying);
+
   mozilla::ipc::IPCResult RecvNotifyMediaAudibleChanged(
       const MaybeDiscarded<BrowsingContext>& aContext, MediaAudibleState aState,
       ControlType aType, AudioSessionType aSessionType);

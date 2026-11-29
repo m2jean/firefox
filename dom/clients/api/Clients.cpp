@@ -228,7 +228,22 @@ already_AddRefed<Promise> Clients::OpenWindow(const nsAString& aURL,
   Maybe<const CSPInfo&> cspInfo = workerPrivate->GetCSPInfo();
   nsCString baseURL = workerPrivate->GetLocationInfo().mHref;
 
-  ClientOpenWindowArgs args(principalInfo, cspInfo ? Some(*cspInfo) : Nothing(),
+  // If this openWindow() runs during a notificationclick dispatch that selected
+  // a container from Firefox's own notification UI, open the window in that
+  // container by overriding the userContextId on a copy of the principal. Only
+  // the opened window is affected; matchAll()/caches/fetch keep using the
+  // service worker's own container.
+  PrincipalInfo openWindowPrincipalInfo = principalInfo;
+  const Maybe<uint32_t>& userContextOverride =
+      workerPrivate->GlobalScope()->GetNotificationClickUserContext();
+  if (userContextOverride.isSome() &&
+      openWindowPrincipalInfo.type() == PrincipalInfo::TContentPrincipalInfo) {
+    openWindowPrincipalInfo.get_ContentPrincipalInfo().attrs().mUserContextId =
+        *userContextOverride;
+  }
+
+  ClientOpenWindowArgs args(openWindowPrincipalInfo,
+                            cspInfo ? Some(*cspInfo) : Nothing(),
                             NS_ConvertUTF16toUTF8(aURL), baseURL);
 
   nsCOMPtr<nsIGlobalObject> global = mGlobal;

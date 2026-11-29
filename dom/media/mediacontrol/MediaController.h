@@ -95,6 +95,7 @@ class MediaController final : public DOMEventTargetHelper,
                        JS::Handle<JSObject*> aGivenProto) override;
   void GetSupportedKeys(nsTArray<MediaControlKey>& aRetVal) const;
   void GetMetadata(MediaMetadataInit& aMetadata, ErrorResult& aRv);
+  bool HasActiveMedia() const;
   IMPL_EVENT_HANDLER(activated);
   IMPL_EVENT_HANDLER(deactivated);
   IMPL_EVENT_HANDLER(audiblechange);
@@ -119,6 +120,9 @@ class MediaController final : public DOMEventTargetHelper,
   void Mute() override;
   void Unmute() override;
 
+  void RequestMediaFocus();
+  void SetCanHaveMediaFocus(bool aCanHaveMediaFocus);
+
   // Chrome-only audio-focus-aware pause/resume (see MediaController.webidl).
   // These are distinct from Play()/Pause(): PauseWithReason with a "user"
   // reason is the ordinary user transport, but a "system-*" reason pauses for
@@ -134,6 +138,8 @@ class MediaController final : public DOMEventTargetHelper,
   bool IsPlaying() const override;
   bool IsActive() const override;
   bool IsMuted() const;
+  bool HasMediaFocus() const;
+  bool CanHaveMediaFocus() const;
 
   // IMediaInfoUpdater's methods
   void NotifyMediaPlaybackChanged(uint64_t aBrowsingContextId,
@@ -172,8 +178,8 @@ class MediaController final : public DOMEventTargetHelper,
 
   // These methods are used to select/unselect the media controller as a main
   // controller.
-  void Select() const;
-  void Unselect() const;
+  void Select();
+  void Unselect();
 
   // Record the override the user set on the given browsing context.
   // `Auto` means the user wants no explicit override.
@@ -218,6 +224,7 @@ class MediaController final : public DOMEventTargetHelper,
 
   void HandlePositionStateChanged(const Maybe<PositionState>& aState);
   void HandleMetadataChanged(const MediaMetadataBase& aMetadata);
+  void HandlePotentiallyPlayingChanged(bool aIsPotentiallyPlaying);
 
   // This would register controller to the media control service that takes a
   // responsibility to manage all active controllers.
@@ -245,8 +252,10 @@ class MediaController final : public DOMEventTargetHelper,
   bool mIsActive = false;
   bool mShutdown = false;
   bool mIsMuted = false;
+  double mVolume = 1.0;
   bool mIsInPictureInPictureMode = false;
   bool mIsInFullScreenMode = false;
+  bool mCanHaveMediaFocus = true;
 
   // We would monitor the change of media session actions and convert them to
   // the media keys, then determine the supported media keys.
@@ -256,6 +265,7 @@ class MediaController final : public DOMEventTargetHelper,
   MediaEventListener mPlaybackChangedListener;
   MediaEventListener mPositionStateChangedListener;
   MediaEventListener mMetadataChangedListener;
+  MediaEventListener mPotentiallyPlayingChangedListener;
 
   MediaEventProducer<bool> mFullScreenChangedEvent;
   MediaEventProducer<bool> mPictureInPictureModeChangedEvent;

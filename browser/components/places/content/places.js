@@ -432,6 +432,8 @@ var PlacesOrganizer = {
     // the user cleared the search box, update the place, hide the search UI,
     // and update the back/forward buttons by setting location.
     if (ContentArea.currentPlace != placeURI || !resetSearchBox) {
+      // Reloading the grouped left-pane query exits the per-visit view.
+      ViewMenu.exitShowVisits();
       ContentArea.currentPlace = placeURI;
       this.location = placeURI;
     }
@@ -1169,6 +1171,115 @@ var ViewMenu = {
     sortPopup.addEventListener("popupshowing", event =>
       this.populateSortMenu(event)
     );
+
+    let viewMenuPopup = document.getElementById("viewMenuPopup");
+    viewMenuPopup.addEventListener("popupshowing", () =>
+      this.updateShowVisitsMenuItem()
+    );
+    document
+      .getElementById("viewShowVisits")
+      .addEventListener("command", () => this.toggleShowVisits());
+  },
+
+  /**
+   * Whether the content view is currently showing individual visits (one row
+   * per visit) rather than the default grouped history view.
+   */
+  _showingVisits: false,
+
+  /**
+   * Updates the "Show Individual Visits" menuitem: only shown for History
+   * views, and checked when the per-visit view is currently active.
+   */
+  updateShowVisitsMenuItem: function VM_updateShowVisitsMenuItem() {
+    let menuitem = document.getElementById("viewShowVisits");
+    let isHistory =
+      PlacesOrganizer.getCurrentOptions().queryType ==
+      Ci.nsINavHistoryQueryOptions.QUERY_TYPE_HISTORY;
+    menuitem.hidden = !isHistory;
+    if (this._showingVisits) {
+      menuitem.setAttribute("checked", "true");
+    } else {
+      menuitem.removeAttribute("checked");
+    }
+  },
+
+  /**
+   * Toggles between the default grouped history view and a flat list of every
+   * individual visit (each with its own timestamp), newest first.
+   */
+  toggleShowVisits: function VM_toggleShowVisits() {
+    if (!this._showingVisits) {
+      this._showingVisits = true;
+      let query = PlacesUtils.history.getNewQuery();
+      let options = PlacesUtils.history.getNewQueryOptions();
+      options.queryType = Ci.nsINavHistoryQueryOptions.QUERY_TYPE_HISTORY;
+      options.resultType = Ci.nsINavHistoryQueryOptions.RESULTS_AS_VISIT;
+      options.sortingMode =
+        Ci.nsINavHistoryQueryOptions.SORT_BY_DATE_DESCENDING;
+      ContentArea.currentView.load(query, options);
+      this._revealDateColumn();
+    } else {
+      this.exitShowVisits();
+      // Restore the default grouped view for the selected left-pane node.
+      // Reload explicitly, since the left-pane selection is unchanged and
+      // onPlaceSelected would early-return without refreshing the content.
+      let node = PlacesOrganizer._places.selectedNode;
+      if (node) {
+        ContentArea.currentView.place = node.uri;
+      }
+    }
+  },
+
+  /**
+   * Exits the per-visit view, restoring the toggle state, the date column, and
+   * the menuitem check. Does not reload content; the caller is responsible for
+   * loading the appropriate grouped view.
+   */
+  exitShowVisits: function VM_exitShowVisits() {
+    if (!this._showingVisits) {
+      return;
+    }
+    this._showingVisits = false;
+    this._restoreDateColumn();
+    document.getElementById("viewShowVisits")?.removeAttribute("checked");
+  },
+
+  /**
+   * Reveals the "Most Recent Visit" column so each visit's timestamp is
+   * visible in the per-visit view, remembering its previous visibility.
+   */
+  _revealDateColumn: function VM_revealDateColumn() {
+    let column = document.getElementById("placesContentDate");
+    if (!column) {
+      return;
+    }
+    this._dateColumnWasHidden = column.hidden;
+    this._setDateColumnHidden(false);
+  },
+
+  /**
+   * Restores the "Most Recent Visit" column to the visibility it had before
+   * the per-visit view revealed it.
+   */
+  _restoreDateColumn: function VM_restoreDateColumn() {
+    if (this._dateColumnWasHidden === undefined) {
+      return;
+    }
+    this._setDateColumnHidden(this._dateColumnWasHidden);
+    this._dateColumnWasHidden = undefined;
+  },
+
+  _setDateColumnHidden: function VM_setDateColumnHidden(hidden) {
+    let column = document.getElementById("placesContentDate");
+    if (!column) {
+      return;
+    }
+    column.hidden = hidden;
+    let splitter = column.nextElementSibling;
+    if (splitter && splitter.localName == "splitter") {
+      splitter.hidden = hidden;
+    }
   },
 
   /**

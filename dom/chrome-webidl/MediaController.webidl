@@ -48,7 +48,14 @@ interface MediaController : EventTarget {
   readonly attribute boolean isMuted;
   readonly attribute boolean isPlaying;
   readonly attribute boolean isAnyMediaBeingControlled;
+  // True if the tab has media that is potentially playing (i.e. not paused,
+  // has enough data to play, and has not ended), regardless of whether the
+  // media is audible. This can be used to tell whether a muted tab is actually
+  // silencing any playing media.
+  readonly attribute boolean hasActiveMedia;
   readonly attribute MediaSessionPlaybackState playbackState;
+  readonly attribute boolean hasMediaFocus;
+  readonly attribute boolean canHaveMediaFocus;
 
   // The effective audio-session type the tab is currently claiming. Chrome
   // consumers can use this to apply tab/application level audio-focus
@@ -87,6 +94,8 @@ interface MediaController : EventTarget {
   undefined seekForward(double seekOffset);
   undefined skipAd();
   undefined seekTo(double seekTime, optional boolean fastSeek = false);
+  undefined requestMediaFocus();
+  undefined setCanHaveMediaFocus(boolean canHaveMediaFocus);
 };
 
 [ChromeOnly,Exposed=Window,HeaderFile="mozilla/dom/MediaControlService.h"]

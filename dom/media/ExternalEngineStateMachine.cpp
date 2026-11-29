@@ -795,6 +795,11 @@ void ExternalEngineStateMachine::VolumeChanged() {
   mEngine->SetVolume(mVolume);
 }
 
+void ExternalEngineStateMachine::AudioGainChanged() {
+  // Not supported yet
+  LOGE("AudioGainChanged is not supported by the external engine");
+}
+
 void ExternalEngineStateMachine::PreservesPitchChanged() {
   AssertOnTaskQueue();
   PERFORM_WHEN_ALLOW(PreservesPitchChanged);

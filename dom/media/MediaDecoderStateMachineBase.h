@@ -197,6 +197,7 @@ class MediaDecoderStateMachineBase {
 
   virtual void BufferedRangeUpdated() = 0;
   virtual void VolumeChanged() = 0;
+  virtual void AudioGainChanged() = 0;
   virtual void PreservesPitchChanged() = 0;
   virtual void PlayStateChanged() = 0;
   virtual void LoopingChanged() = 0;
@@ -260,6 +261,8 @@ class MediaDecoderStateMachineBase {
 
   // Volume of playback. 0.0 = muted. 1.0 = full volume.
   Mirror<double> mVolume;
+
+  Mirror<double> mAudioGain;
 
   // Pitch preservation for the playback rate.
   Mirror<bool> mPreservesPitch;

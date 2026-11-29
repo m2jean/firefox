@@ -48,6 +48,13 @@ body:fullscreen {
   }
 }
 
+#holder.media-focused {
+  border: white 1px dashed;
+}
+#holder.media-focus-disabled {
+  border: red 1px solid;
+}
+
 .player-holder {
   display: flex;
   flex-direction: column;
@@ -131,7 +138,6 @@ browser {
 }
 
 .start-controls {
-  display: grid;
   justify-self: start;
 }
 
@@ -145,8 +151,8 @@ browser {
 
 .end-controls {
   display: grid;
-  grid-template-columns: 1fr 2fr 1fr 1fr;
-  grid-template-areas: "audio audio-scrubber closedcaption fullscreen";
+  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-areas: "audio closedcaption fullscreen";
   justify-self: end;
   gap: 8px;
 
@@ -155,8 +161,8 @@ browser {
   /* Small-ish subtree */
   /* stylelint-disable-next-line stylelint-plugin-mozilla/no-has-selector */
   &:has(#playbackRate:not([hidden])) {
-    grid-template-columns: 1fr 2fr 1fr 1fr 1fr;
-    grid-template-areas: "audio audio-scrubber playbackrate closedcaption fullscreen";
+    grid-template-columns: 1fr 1fr 1fr 1fr;
+    grid-template-areas: "audio playbackrate closedcaption fullscreen";
   }
 }
 
@@ -181,6 +187,8 @@ browser {
   width: 10vmax;
   max-width: 32px;
   min-width: 16px;
+  align-self: center;
+
   -moz-context-properties: fill, fill-opacity;
   fill: var(--player-control-icon-fill);
   background-position: center;
@@ -213,6 +221,7 @@ body:not(:fullscreen) #controls:hover .control-button:disabled {
   color: #ffffff;
   border-radius: var(--border-radius-small);
   pointer-events: none;
+  z-index: inherit;
 }
 
 /* Since #controls is set to LTR, button tooltips would normally appear
@@ -228,6 +237,11 @@ body:not(:fullscreen) #controls:hover .control-button:disabled {
 .tooltip-under-controls:focus-visible::after,
 .tooltip-under-controls:hover::after {
   bottom: -3em;
+}
+
+.tooltip-left-controls:focus-visible::after,
+.tooltip-left-controls:hover::after {
+  left: -8em;
 }
 
 #close:focus-visible::after,
@@ -349,16 +363,32 @@ body:not(:fullscreen) #controls:hover #timestamp {
   grid-area: playpause;
 }
 
-#audio {
+#audio-hover {
   grid-area: audio;
+  position: relative; /* So scrubber can be positioned relatively */
+  height: 100%; /* Ensure there's no gap between self and scrubber */
+  align-self: center; /* center align when height smaller than container height */
+  align-content: center; /* center align button child which may have a smaller height */
+
+  button {
+    padding: 0;
+    display: block; /* We don't want it to be inline which align to the bottom */
+  }
 }
 
 #audio-scrubber {
-  grid-area: audio-scrubber;
+  position: absolute;
+  bottom: 100%;
+  translate: calc(-50% + var(--player-control-item-half-width));
+
   align-self: center;
-  width: 64px;
-  background-color: transparent;
+  height: 64px;
+  width: var(--player-control-item-half-width);
+  background-color: #000;
+  padding: 6px;
   margin: 0;
+  opacity: 0;
+  transition: opacity 160ms linear;
 
   &::-moz-range-thumb {
     border-radius: var(--border-radius-medium);
@@ -379,8 +409,12 @@ body:not(:fullscreen) #controls:hover #timestamp {
   &,
   &::-moz-range-track,
   &::-moz-range-progress {
-    height: 2px;
+    border-radius: var(--border-radius-small);
   }
+}
+
+#audio-hover:hover > #audio-scrubber, #audio-scrubber:hover {
+  opacity: 1;
 }
 
 #fullscreen {
@@ -390,7 +424,6 @@ body:not(:fullscreen) #controls:hover #timestamp {
 #controls.playing #playpause {
   background-image: url("resource://content-accessible/media/pause-fill.svg");
 }
-
 #controls:not(.playing) #playpause {
   background-image: url("resource://content-accessible/media/play-fill.svg");
 }
@@ -398,9 +431,11 @@ body:not(:fullscreen) #controls:hover #timestamp {
 #controls.muted #audio {
   background-image: url("resource://content-accessible/media/audio-muted.svg");
 }
-
 #controls:not(.muted) #audio {
   background-image: url("resource://content-accessible/media/audio.svg");
+}
+#controls.tab-muted #audio {
+  border: white 1px dashed;
 }
 
 body:not(:fullscreen) #fullscreen {
@@ -659,7 +694,6 @@ body:not(:fullscreen) #fullscreen {
   }
 }
 
-#audio-scrubber,
 #scrubber,
 #playback-rate-slider {
   padding: 6px 2px;
@@ -686,8 +720,16 @@ body:not(:fullscreen) #fullscreen {
   font-size: 0.9em;
   font-variant-numeric: tabular-nums;
   user-select: none;
-  width: 16ch;
-  grid-area: timestamp;
+
+  /* timestamp is a line item, which has a fixed height
+    When the container has a larger height, we need to center align this
+  */
+  text-wrap: nowrap;
+  height: 100%;
+  align-content: center;
+  #currentTime, #duration {
+    display: inline-block;
+  }
 }
 
 #timestamp::after {
@@ -698,10 +740,6 @@ body:not(:fullscreen) #fullscreen {
 /* Layout changes for different window sizes */
 
 @media (width <= 630px) {
-  #audio-scrubber {
-    display: none;
-  }
-
   .end-controls {
     grid-template-columns: repeat(3, 1fr);
     grid-template-areas: "audio closedcaption fullscreen";
@@ -730,43 +768,6 @@ body:not(:fullscreen) #fullscreen {
   }
 }
 
-@media (height <= 325px) and (width > 630px) {
-  #closed-caption,
-  #playbackRate {
-    display: none;
-  }
-
-  /* Small-ish subtree */
-  /* stylelint-disable-next-line stylelint-plugin-mozilla/no-has-selector */
-  .end-controls,
-  .end-controls:has(#playbackRate:not([hidden])) {
-    grid-template-columns: 1fr 2fr 1fr;
-    grid-template-areas: "audio audio-scrubber fullscreen";
-  }
-}
-
-@media (height <= 325px) and (width <= 630px) {
-  #closed-caption,
-  #audio-scrubber,
-  #playbackRate {
-    display: none;
-  }
-
-  /* Small-ish subtree */
-  /* stylelint-disable-next-line stylelint-plugin-mozilla/no-has-selector */
-  .end-controls,
-  .end-controls:has(#playbackRate:not([hidden])) {
-    grid-template-columns: repeat(2, 1fr);
-    grid-template-areas: "audio fullscreen";
-  }
-}
-
-@media (width <= 440px) {
-  #timestamp {
-    display: none;
-  }
-}
-
 @media (width <= 350px) {
   #fullscreen,
   #playbackRate {
@@ -782,22 +783,10 @@ body:not(:fullscreen) #fullscreen {
   }
 }
 
-@media (height <= 200px) {
-  .scrubber-no-drag {
-    display: none;
-  }
-}
-
 @media (width <= 300px) {
-  .scrubber-no-drag,
   #seekForward,
-  #seekBackward,
-  .start-controls {
+  #seekBackward {
     display: none;
-  }
-
-  .controls-bottom-lower {
-    grid-template-columns: repeat(2, 1fr);
   }
 
   .center-controls {
@@ -805,7 +794,13 @@ body:not(:fullscreen) #fullscreen {
     grid-template-areas: "playpause";
   }
 
-  .end-controls {
-    justify-self: center;
+  #timestamp #duration {
+    display: none;
+  }
+}
+
+@media (height <= 180px) {
+  #audio-scrubber {
+    height: 32px;
   }
 }
