@@ -7456,6 +7456,10 @@ export class Tabbrowser {
       aOurTab.toggleAttribute("soundplaying", true);
       modifiedAttrs.push("soundplaying");
     }
+    if (aOtherTab.hasAttribute("activemedia")) {
+      aOurTab.toggleAttribute("activemedia", true);
+      modifiedAttrs.push("activemedia");
+    }
     if (aOtherTab.hasAttribute("usercontextid")) {
       aOurTab.setUserContextId(aOtherTab.userContextId);
       modifiedAttrs.push("usercontextid");
@@ -10171,6 +10175,22 @@ export class Tabbrowser {
       },
       { once: true }
     );
+
+    this.addEventListener("DOMActiveMediaChanged", event => {
+      var tab = this.getTabFromAudioEvent(event);
+      if (!tab) {
+        return;
+      }
+
+      let browser = event.originalTarget;
+      let hasActiveMedia =
+        browser.browsingContext?.mediaController?.hasActiveMedia;
+      if (tab.hasAttribute("activemedia") == !!hasActiveMedia) {
+        return;
+      }
+      tab.toggleAttribute("activemedia", !!hasActiveMedia);
+      this._tabAttrModified(tab, ["activemedia"]);
+    });
 
     this.addEventListener("DOMAudioPlaybackBlockStarted", event => {
       var tab = this.getTabFromAudioEvent(event);

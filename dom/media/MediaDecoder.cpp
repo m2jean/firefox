@@ -140,6 +140,11 @@ void MediaDecoder::SetVolume(double aVolume) {
   mVolume = aVolume;
 }
 
+void MediaDecoder::SetAudioGain(double aGain) {
+  MOZ_ASSERT(NS_IsMainThread());
+  mAudioGain = aGain;
+}
+
 RefPtr<GenericPromise> MediaDecoder::SetSink(AudioDeviceInfo* aSinkDevice) {
   MOZ_ASSERT(NS_IsMainThread());
   mSinkDevice = aSinkDevice;
@@ -234,6 +239,7 @@ MediaDecoder::MediaDecoder(MediaDecoderInit& aInit)
       INIT_MIRROR(mStateMachineDuration, NullableTimeUnit()),
       INIT_MIRROR(mIsAudioDataAudible, false),
       INIT_CANONICAL(mVolume, aInit.mVolume),
+      INIT_CANONICAL(mAudioGain, aInit.mAudioGain),
       INIT_CANONICAL(mPreservesPitch, aInit.mPreservesPitch),
       INIT_CANONICAL(mLooping, aInit.mLooping),
       INIT_CANONICAL(mStreamName, aInit.mStreamName),

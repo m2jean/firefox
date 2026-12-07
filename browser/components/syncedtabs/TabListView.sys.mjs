@@ -458,10 +458,6 @@ TabListView.prototype = {
             this.handleContentContextMenuCommand(event);
             break;
 
-          case "SyncedTabsOpenSelectedInContainerTabMenu":
-            this.onOpenSelectedInContainerTab(event);
-            break;
-
           case "SyncedTabsSidebarTabsFilterContext":
             this.handleTabsFilterContextMenuCommand(event);
             break;
@@ -580,6 +576,13 @@ TabListView.prototype = {
 
       el = el.nextElementSibling;
     }
+
+    getChromeWindow(this._window).flattenContainerSubmenu?.(
+      menu.querySelector("#syncedTabsOpenSelectedInContainerTab"),
+      {
+        onCommand: event => this.onOpenSelectedInContainerTab(event),
+      }
+    );
   },
 
   /**

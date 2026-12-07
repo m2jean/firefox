@@ -4,6 +4,8 @@
 
 #include "AudioSink.h"
 
+#include <cmath>
+
 #include "AudioConverter.h"
 #include "AudioDeviceInfo.h"
 #include "MediaQueue.h"
@@ -29,6 +31,42 @@ mozilla::LazyLogModule gAudioSinkLog("AudioSink");
 
 // The amount of audio frames that is used to fuzz rounding errors.
 static const int64_t AUDIO_FUZZ_FRAMES = 1;
+
+// Scales audio samples by aGain. When boosting (aGain > 1.0), applies a C1-
+// smooth soft-knee limiter above kKnee (0.8): samples in [-0.8, 0.8] pass
+// linearly, while louder peaks compress asymptotically toward [-1.0, 1.0] via
+// kKnee + (1 - kKnee) * tanh((|x| - kKnee) / (1 - kKnee)), matching both value
+// and slope (1.0) at the knee. Keeping peaks within [-1.0, 1.0] prevents hard
+// clipping and avoids triggering Windows WASAPI shared-mode CAudioLimiter
+// ducking on loud transients.
+static void ApplyAudioGain(Span<AudioDataValue> aSamples, float aGain) {
+  if (aGain == 1.0f) {
+    return;
+  }
+  if (aGain <= 0.0f) {
+    PodZero(aSamples.Elements(), aSamples.Length());
+    return;
+  }
+  if (aGain < 1.0f) {
+    for (AudioDataValue& sample : aSamples) {
+      sample *= aGain;
+    }
+    return;
+  }
+  constexpr float kKnee = 0.8f;
+  constexpr float kHeadroom = 1.0f - kKnee;
+  for (AudioDataValue& sample : aSamples) {
+    const float amplified = sample * aGain;
+    const float absVal = std::abs(amplified);
+    if (absVal <= kKnee) {
+      sample = amplified;
+    } else {
+      const float compressed =
+          kKnee + kHeadroom * std::tanh((absVal - kKnee) / kHeadroom);
+      sample = std::copysign(compressed, amplified);
+    }
+  }
+}
 
 using media::TimeUnit;
 
@@ -163,6 +201,7 @@ void AudioSink::InitPlaybackState() {
 void AudioSink::ApplyPlaybackParams(const PlaybackParams& aParams) {
   MOZ_ASSERT(mOwnerThread->IsCurrentThreadIn());
   mAudioStream->SetVolume(aParams.mVolume);
+  mAudioStream->SetGain(aParams.mGain);
   mAudioStream->SetPlaybackRate(aParams.mPlaybackRate);
   mAudioStream->SetPreservesPitch(aParams.mPreservesPitch);
   mAudioStream->SetStreamName(aParams.mStreamName);
@@ -380,6 +419,12 @@ void AudioSink::SetVolume(double aVolume) {
   }
 }
 
+void AudioSink::SetGain(double aGain) {
+  if (mAudioStream) {
+    mAudioStream->SetGain(static_cast<float>(aGain));
+  }
+}
+
 void AudioSink::SetStreamName(const nsAString& aStreamName) {
   if (mAudioStream) {
     mAudioStream->SetStreamName(aStreamName);
@@ -426,7 +471,7 @@ TimeUnit AudioSink::GetEndTime() const {
   return std::min(mLastEndTime, played);
 }
 
-uint32_t AudioSink::PopFrames(AudioDataValue* aBuffer, uint32_t aFrames,
+uint32_t AudioSink::PopFrames(AudioDataValue* aBuffer, uint32_t aFrames, float aGain,
                               bool aAudioThreadChanged) {
   // This is safe, because we have the guarantee, by the OS, that audio
   // callbacks are never called concurrently. Audio thread changes can only
@@ -460,6 +505,7 @@ uint32_t AudioSink::PopFrames(AudioDataValue* aBuffer, uint32_t aFrames,
 
   const int samplesToPop = static_cast<int>(aFrames * mOutputChannels);
   const int samplesRead = mProcessedSPSCQueue->Dequeue(aBuffer, samplesToPop);
+
   MOZ_ASSERT(samplesRead % mOutputChannels == 0);
   mTotalSamplesPopped += samplesRead;
   mWritten += SampleToFrame(samplesRead);
@@ -484,6 +530,7 @@ uint32_t AudioSink::PopFrames(AudioDataValue* aBuffer, uint32_t aFrames,
       aFrames, SampleToFrame(mProcessedSPSCQueue->AvailableRead()),
       SampleToFrame(mProcessedSPSCQueue->Capacity()), mTotalSamplesPopped);
   CheckIsAudible(Span(aBuffer, samplesRead), mOutputChannels);
+  ApplyAudioGain(Span(aBuffer, samplesRead), aGain);
 
   return SampleToFrame(samplesRead);
 }

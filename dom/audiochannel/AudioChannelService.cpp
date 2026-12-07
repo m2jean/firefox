@@ -220,6 +220,7 @@ AudioPlaybackConfig AudioChannelService::GetMediaConfig(
       config.mCapturedAudio = winData->mIsAudioCaptured;
     }
 
+    config.mVolume *= window->GetAudioVolume();
     config.mMuted = config.mMuted || window->GetAudioMuted();
     if (window->ShouldDelayMediaFromStart()) {
       config.mSuspend = nsISuspendedTypes::SUSPENDED_BLOCK;

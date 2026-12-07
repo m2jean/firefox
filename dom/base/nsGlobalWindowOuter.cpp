@@ -3096,11 +3096,17 @@ bool nsPIDOMWindowOuter::GetAudioMuted() const {
   return bc && bc->Top()->GetMuted();
 }
 
+float nsPIDOMWindowOuter::GetAudioVolume() const {
+  BrowsingContext* bc = GetBrowsingContext();
+  return bc ? bc->Top()->GetVolume() : 1.0f;
+}
+
 void nsPIDOMWindowOuter::RefreshMediaElementsVolume() {
   RefPtr<AudioChannelService> service = AudioChannelService::GetOrCreate();
   if (service) {
     // TODO: RefreshAgentsVolume can probably be simplified further.
-    service->RefreshAgentsVolume(this, 1.0f, GetAudioMuted());
+    float volume = GetAudioVolume();
+    service->RefreshAgentsVolume(this, volume, GetAudioMuted());
   }
 }
 

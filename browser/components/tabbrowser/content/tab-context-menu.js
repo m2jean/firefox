@@ -1167,6 +1167,11 @@ var TabContextMenu = {
       !Services.prefs.getBoolPref("privacy.userContext.enabled", false) ||
       PrivateBrowsingUtils.isWindowPrivate(window);
     reopenInContainer.disabled = this.contextTab.hidden;
+    window.flattenContainerSubmenu?.(reopenInContainer, {
+      excludeUserContextId: this.contextTab.getAttribute("usercontextid"),
+      disabled: this.contextTab.hidden,
+      onCommand: event => this.reopenInContainer(event),
+    });
 
     // Anchor the share submenu where the active layout declares it: after
     // #context_moveTabOptions in the classic layout, or in the sending section
@@ -1274,13 +1279,6 @@ var TabContextMenu = {
     }
   },
 
-  createReopenInContainerMenu(event) {
-    createUserContextMenu(event, {
-      isContextMenu: true,
-      excludeUserContextId: this.contextTab.getAttribute("usercontextid"),
-      containerSource: "tab_context_menu",
-    });
-  },
   duplicateSelectedTabs() {
     let newIndex = this.contextTabs.at(-1).index + 1;
     for (let tab of this.contextTabs) {

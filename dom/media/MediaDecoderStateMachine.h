@@ -237,6 +237,7 @@ class MediaDecoderStateMachine
 
   void BufferedRangeUpdated() override;
   void VolumeChanged() override;
+  void AudioGainChanged() override;
   void PreservesPitchChanged() override;
   void PlayStateChanged() override;
   void LoopingChanged() override;

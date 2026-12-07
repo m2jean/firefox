@@ -85,6 +85,7 @@ struct MOZ_STACK_CLASS MediaDecoderInit {
   MediaDecoderOwner* const mOwner;
   TelemetryProbesReporterOwner* const mReporterOwner;
   const double mVolume;
+  const double mAudioGain;
   const bool mPreservesPitch;
   const double mPlaybackRate;
   const bool mMinimizePreroll;
@@ -95,12 +96,14 @@ struct MOZ_STACK_CLASS MediaDecoderInit {
 
   MediaDecoderInit(MediaDecoderOwner* aOwner,
                    TelemetryProbesReporterOwner* aReporterOwner, double aVolume,
+                   double aAudioGain,
                    bool aPreservesPitch, double aPlaybackRate,
                    bool aMinimizePreroll, bool aHasSuspendTaint, bool aLooping,
                    const MediaContainerType& aContainerType)
       : mOwner(aOwner),
         mReporterOwner(aReporterOwner),
         mVolume(aVolume),
+        mAudioGain(aAudioGain),
         mPreservesPitch(aPreservesPitch),
         mPlaybackRate(aPlaybackRate),
         mMinimizePreroll(aMinimizePreroll),
@@ -173,9 +176,11 @@ class MediaDecoder : public DecoderDoctorLifeLogger<MediaDecoder> {
 
   // Pause video playback.
   virtual void Pause();
-  // Adjust the speed of the playback, optionally with pitch correction,
-  void SetVolume(double aVolume);
 
+  void SetVolume(double aVolume);
+  void SetAudioGain(double aGain);
+
+    // Adjust the speed of the playback, optionally with pitch correction,
   void SetPlaybackRate(double aPlaybackRate);
   void SetPreservesPitch(bool aPreservesPitch);
   void SetLooping(bool aLooping);
@@ -733,6 +738,8 @@ class MediaDecoder : public DecoderDoctorLifeLogger<MediaDecoder> {
   // Volume of playback.  0.0 = muted. 1.0 = full volume.
   Canonical<double> mVolume;
 
+  Canonical<double> mAudioGain;
+
   Canonical<bool> mPreservesPitch;
 
   Canonical<bool> mLooping;
@@ -791,6 +798,7 @@ class MediaDecoder : public DecoderDoctorLifeLogger<MediaDecoder> {
 
  public:
   Canonical<double>& CanonicalVolume() { return mVolume; }
+  Canonical<double>& CanonicalAudioGain() { return mAudioGain; }
   Canonical<bool>& CanonicalPreservesPitch() { return mPreservesPitch; }
   Canonical<bool>& CanonicalLooping() { return mLooping; }
   Canonical<nsAutoString>& CanonicalStreamName() { return mStreamName; }

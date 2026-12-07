@@ -149,6 +149,9 @@ struct EmbedderColorSchemes {
   /* Hold the audio muted state and should be used on top level browsing       \
    * contexts only */                                                          \
   FIELD(Muted, bool, {.mCanSet = CanSet::Unrestricted})                        \
+  /* Hold the audio volume state and should be used on top level browsing      \
+   * contexts only */                                                          \
+  FIELD(Volume, float, {.mCanSet = CanSet::Unrestricted})                      \
   /* Hold the pinned/app-tab state and should be used on top level browsing    \
    * contexts only */                                                          \
   FIELD(IsAppTab, bool, {.mTopOnly = true, .mCanSet = CanSet::ParentOnly})     \
@@ -1443,6 +1446,8 @@ class BrowsingContext : public nsILoadContext,
   // And then, we do a pre-order walk in the tree to refresh the
   // volume of all media elements.
   void DidSet(FieldIndex<IDX_Muted>);
+
+  void DidSet(FieldIndex<IDX_Volume>);
 
   void DidSet(FieldIndex<IDX_ShouldDelayMediaFromStart>, bool aOldValue);
 

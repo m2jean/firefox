@@ -435,6 +435,36 @@ NS_IMETHODIMP NotificationCallbacksCommon::OnAlertClick(
   return NS_OK;
 }
 
+NS_IMETHODIMP NotificationCallbacksCommon::OnAlertClickWithContainer(
+    uint32_t aUserContextId) {
+  mClicked = true;
+  glean::web_notification::clicked.Record(
+      Some(glean::web_notification::ClickedExtra{.action = Some("body"_ns),
+                                                 .siteCategory = mCategory}));
+
+  if (mScope.IsEmpty()) {
+    // Non-persistent notification (no service worker): we cannot run the
+    // page's click logic in a different container, so just open the target or
+    // origin in the chosen container.
+    nsCOMPtr<nsIURI> navigate =
+        StaticPrefs::dom_webnotifications_navigate_enabled()
+            ? mNotification.options().navigate()
+            : nullptr;
+    nsAutoCString spec;
+    if (navigate) {
+      MOZ_TRY(navigate->GetSpec(spec));
+    }
+    return OpenWindowFor(mPrincipal, spec, Some(aUserContextId));
+  }
+
+  // Persistent (service worker) notification: dispatch the real
+  // notificationclick event so the site's handler computes the destination,
+  // and carry the chosen container so that any window it opens via
+  // clients.openWindow() lands there.
+  return notification::RespondOnClick(mPrincipal, mScope, mNotification, u""_ns,
+                                      aUserContextId);
+}
+
 NS_IMETHODIMP NotificationCallbacksCommon::OnAlertDismissedFromForeground() {
   glean::web_notification::ignored.Record(
       Some(glean::web_notification::IgnoredExtra{.siteCategory = mCategory}));

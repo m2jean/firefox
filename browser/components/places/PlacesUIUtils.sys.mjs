@@ -908,8 +908,11 @@ export var PlacesUIUtils = {
   whereToOpenUILink(url, event, browserWindow) {
     let where = lazy.BrowserUtils.whereToOpenLink(event, false, true);
     if (this.loadUILinkInTab) {
-      if (where == "current" && !url.startsWith("javascript:")) {
-        where = "tab";
+      if (!url.startsWith("javascript:")) {
+        if (where == "current")
+          where = "tab";
+        else if (where == "tab")
+          where = "tabshifted";
       }
       if (where == "tab" && browserWindow?.gBrowser.selectedTab.isEmpty) {
         where = "current";
@@ -1547,14 +1550,6 @@ export var PlacesUIUtils = {
       PlacesUIUtils.lastContextMenuTriggerNode = null;
       PlacesUIUtils.lastContextMenuCommand = null;
     }
-  },
-
-  createContainerTabMenu(event, source = "places_context_menu") {
-    let window = event.target.documentGlobal;
-    return window.createUserContextMenu(event, {
-      isContextMenu: true,
-      containerSource: source,
-    });
   },
 
   openInContainerTab(event, source = "places_context_menu") {

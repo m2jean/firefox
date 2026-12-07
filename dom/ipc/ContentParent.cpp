@@ -6715,6 +6715,20 @@ mozilla::ipc::IPCResult ContentParent::RecvNotifyMediaPlaybackChanged(
   return IPC_OK();
 }
 
+mozilla::ipc::IPCResult ContentParent::RecvNotifyMediaPotentiallyPlayingChanged(
+    const MaybeDiscarded<BrowsingContext>& aContext,
+    bool aIsPotentiallyPlaying) {
+  if (aContext.IsNullOrDiscarded()) {
+    return IPC_OK();
+  }
+  if (RefPtr<IMediaInfoUpdater> updater =
+          aContext.get_canonical()->GetMediaController()) {
+    updater->NotifyMediaPotentiallyPlayingChanged(aContext.ContextId(),
+                                                  aIsPotentiallyPlaying);
+  }
+  return IPC_OK();
+}
+
 mozilla::ipc::IPCResult ContentParent::RecvNotifyMediaAudibleChanged(
     const MaybeDiscarded<BrowsingContext>& aContext, MediaAudibleState aState,
     ControlType aType, AudioSessionType aSessionType) {

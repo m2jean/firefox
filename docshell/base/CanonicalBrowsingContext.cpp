@@ -2130,6 +2130,13 @@ void CanonicalBrowsingContext::NotifyStartDelayedAutoplayMedia() {
   });
 }
 
+void CanonicalBrowsingContext::NotifyMediaVolumeChanged(float aVolume,
+                                                       ErrorResult& aRv) {
+  MOZ_ASSERT(!GetParent(),
+             "Notify media volume change on non top-level context!");
+  SetVolume(aVolume, aRv);
+}
+
 uint32_t CanonicalBrowsingContext::CountSiteOrigins(
     GlobalObject& /*aGlobal*/,
     const Sequence<OwningNonNull<BrowsingContext>>& aRoots) {

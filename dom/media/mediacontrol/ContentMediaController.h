@@ -67,6 +67,8 @@ class ContentMediaAgent : public IMediaInfoUpdater {
   // IMediaInfoUpdater Methods
   void NotifyMediaPlaybackChanged(uint64_t aBrowsingContextId,
                                   MediaPlaybackState aState) override;
+  void NotifyMediaPotentiallyPlayingChanged(
+      uint64_t aBrowsingContextId, bool aIsPotentiallyPlaying) override;
   void NotifyMediaAudibleChanged(
       uint64_t aBrowsingContextId, MediaAudibleState aState,
       ControlType aType = ControlType::eControllable,

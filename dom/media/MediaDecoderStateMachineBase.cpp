@@ -44,6 +44,7 @@ MediaDecoderStateMachineBase::MediaDecoderStateMachineBase(
       INIT_MIRROR(mBuffered, media::TimeIntervals()),
       INIT_MIRROR(mPlayState, MediaDecoder::PLAY_STATE_LOADING),
       INIT_MIRROR(mVolume, 1.0),
+      INIT_MIRROR(mAudioGain, 1.0),
       INIT_MIRROR(mPreservesPitch, true),
       INIT_MIRROR(mLooping, false),
       INIT_MIRROR(mSecondaryVideoContainer, nullptr),
@@ -103,6 +104,7 @@ nsresult MediaDecoderStateMachineBase::Init(MediaDecoder* aDecoder) {
   // Connect mirrors.
   aDecoder->CanonicalPlayState().ConnectMirror(&mPlayState);
   aDecoder->CanonicalVolume().ConnectMirror(&mVolume);
+  aDecoder->CanonicalAudioGain().ConnectMirror(&mAudioGain);
   aDecoder->CanonicalPreservesPitch().ConnectMirror(&mPreservesPitch);
   aDecoder->CanonicalLooping().ConnectMirror(&mLooping);
   aDecoder->CanonicalSecondaryVideoContainer().ConnectMirror(
@@ -127,6 +129,8 @@ void MediaDecoderStateMachineBase::InitializationTask(MediaDecoder* aDecoder) {
   mWatchManager.Watch(mBuffered,
                       &MediaDecoderStateMachineBase::BufferedRangeUpdated);
   mWatchManager.Watch(mVolume, &MediaDecoderStateMachineBase::VolumeChanged);
+  mWatchManager.Watch(mAudioGain,
+                      &MediaDecoderStateMachineBase::AudioGainChanged);
   mWatchManager.Watch(mPreservesPitch,
                       &MediaDecoderStateMachineBase::PreservesPitchChanged);
   mWatchManager.Watch(mPlayState,
@@ -146,6 +150,7 @@ RefPtr<ShutdownPromise> MediaDecoderStateMachineBase::BeginShutdown() {
         mBuffered.DisconnectIfConnected();
         mPlayState.DisconnectIfConnected();
         mVolume.DisconnectIfConnected();
+        mAudioGain.DisconnectIfConnected();
         mPreservesPitch.DisconnectIfConnected();
         mLooping.DisconnectIfConnected();
         mSecondaryVideoContainer.DisconnectIfConnected();

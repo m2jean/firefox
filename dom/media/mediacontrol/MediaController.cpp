@@ -13,6 +13,7 @@
 #include "mozilla/StaticPrefs_media.h"
 #include "mozilla/dom/BrowsingContext.h"
 #include "mozilla/dom/CanonicalBrowsingContext.h"
+#include "mozilla/dom/Element.h"
 #include "mozilla/dom/MediaSession.h"
 #include "mozilla/dom/PositionStateEvent.h"
 
@@ -106,6 +107,10 @@ MediaController::MediaController(uint64_t aBrowsingContextId)
   mMetadataChangedListener =
       MetadataChangedEvent().Connect(AbstractThread::MainThread(), this,
                                      &MediaController::HandleMetadataChanged);
+  mPotentiallyPlayingChangedListener =
+      PotentiallyPlayingChangedEvent().Connect(
+          AbstractThread::MainThread(), this,
+          &MediaController::HandlePotentiallyPlayingChanged);
 }
 
 MediaController::~MediaController() {
@@ -206,8 +211,13 @@ void MediaController::Stop() {
 }
 
 void MediaController::SetVolume(double aVolume) {
+  const bool wasAudible = IsAudible();
   double volume = std::clamp(aVolume, 0.0, 1.0);
+  mVolume = volume;
   LOG("SetVolume: {}, ClampedVolume: {}", aVolume, volume);
+  if (IsAudible() != wasAudible) {
+    DispatchAsyncEvent(u"audiblechange"_ns);
+  }
   UpdateMediaControlActionToContentMediaIfNeeded(
       MediaControlAction(MediaControlKey::Setvolume,
                          MediaControlActionParams::FromVolume(volume)));
@@ -245,15 +255,38 @@ void MediaController::Unmute() {
 
 bool MediaController::IsMuted() const { return mIsMuted; }
 
+void MediaController::RequestMediaFocus() {
+  ForceToBecomeMainControllerIfNeeded();
+}
+
+void MediaController::SetCanHaveMediaFocus(bool aCanHaveMediaFocus) {
+  if (mCanHaveMediaFocus == aCanHaveMediaFocus)
+    return;
+
+  mCanHaveMediaFocus = aCanHaveMediaFocus;
+  DispatchAsyncEvent(u"canhavemediafocuschange"_ns);
+
+  if (!mCanHaveMediaFocus) {
+    RefPtr<MediaControlService> service = MediaControlService::GetService();
+    if (service) {
+      service->RequestUpdateMainController();
+    }
+  }
+}
+
 uint64_t MediaController::Id() const { return mTopLevelBrowsingContextId; }
 
 bool MediaController::IsAudible() const {
-  return !mIsMuted && IsMediaAudible();
+  return !mIsMuted && mVolume > 0 && IsMediaAudible();
 }
 
 bool MediaController::IsPlaying() const { return IsMediaPlaying(); }
 
 bool MediaController::IsActive() const { return mIsActive; };
+
+bool MediaController::HasMediaFocus() const { return IsMainController(); }
+
+bool MediaController::CanHaveMediaFocus() const { return mCanHaveMediaFocus; }
 
 bool MediaController::ShouldPropagateActionToAllContexts(
     const MediaControlAction& aAction) const {
@@ -345,6 +378,7 @@ void MediaController::Shutdown() {
   mPlaybackChangedListener.DisconnectIfExists();
   mPositionStateChangedListener.DisconnectIfExists();
   mMetadataChangedListener.DisconnectIfExists();
+  mPotentiallyPlayingChangedListener.DisconnectIfExists();
 }
 
 void MediaController::NotifyMediaPlaybackChanged(uint64_t aBrowsingContextId,
@@ -587,6 +621,33 @@ void MediaController::HandleActualPlaybackStateChanged() {
   DispatchAsyncEvent(u"playbackstatechange"_ns);
 }
 
+bool MediaController::HasActiveMedia() const {
+  return IsAnyMediaPotentiallyPlaying();
+}
+
+void MediaController::HandlePotentiallyPlayingChanged(
+    bool aIsPotentiallyPlaying) {
+  LOG("Active media changed, has active media=%s",
+      aIsPotentiallyPlaying ? "true" : "false");
+  // Notify the embedder (the tab's <browser> element) so that the frontend can
+  // update the tab's UI. The current state can be read back from
+  // `HasActiveMedia()`. We dispatch a bubbling chrome-only event so that the
+  // tabbrowser can listen for it via event delegation, similar to the audio
+  // playback indicator.
+  RefPtr<CanonicalBrowsingContext> bc = CanonicalBrowsingContext::Get(Id());
+  if (!bc) {
+    return;
+  }
+  RefPtr<Element> element = bc->GetEmbedderElement();
+  if (!element) {
+    return;
+  }
+  RefPtr<AsyncEventDispatcher> dispatcher = new AsyncEventDispatcher(
+      element, u"DOMActiveMediaChanged"_ns, CanBubble::eYes,
+      ChromeOnlyDispatch::eYes);
+  dispatcher->PostDOMEvent();
+}
+
 void MediaController::UpdateActivatedStateIfNeeded() {
   if (ShouldActivateController()) {
     Activate();
@@ -665,7 +726,7 @@ void MediaController::DispatchAsyncEvent(already_AddRefed<Event> aEvent) {
   event->GetType(eventType);
   // A small set of events is allowed to fire even on inactive controllers.
   static constexpr nsLiteralString kAllowedWhileInactive[] = {
-      u"deactivated"_ns, u"audiblechange"_ns,
+      u"deactivated"_ns, u"audiblechange"_ns, u"hasmediafocuschange"_ns,
       u"effectiveaudiosessiontypechange"_ns};
   if (!mIsActive) {
     bool allowed = false;
@@ -691,13 +752,15 @@ CopyableTArray<MediaControlKey> MediaController::GetSupportedMediaKeys() const {
   return mSupportedKeys;
 }
 
-void MediaController::Select() const {
+void MediaController::Select() {
+  DispatchAsyncEvent(u"hasmediafocuschange"_ns);
   if (RefPtr<BrowsingContext> bc = BrowsingContext::Get(Id())) {
     bc->Canonical()->AddPageAwakeRequest();
   }
 }
 
-void MediaController::Unselect() const {
+void MediaController::Unselect() {
+  DispatchAsyncEvent(u"hasmediafocuschange"_ns);
   if (RefPtr<BrowsingContext> bc = BrowsingContext::Get(Id())) {
     bc->Canonical()->RemovePageAwakeRequest();
   }

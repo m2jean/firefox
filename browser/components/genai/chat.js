@@ -286,6 +286,16 @@ function renderMore() {
   });
 }
 
+function renderOpenInTab() {
+  document
+    .getElementById("header-open-in-tab")
+    .addEventListener("click", () => {
+      topChromeWindow.openWebLinkIn(node.chat.currentURI.spec, "tab", {
+        triggeringPrincipal: node.chat.contentPrincipal,
+      });
+    });
+}
+
 function handleChange({ target }) {
   const { value } = target;
   switch (target) {
@@ -333,6 +343,7 @@ var browserPromise = new Promise((resolve, reject) => {
     try {
       node.chat = renderChat();
       node.provider = await renderProviders();
+      renderOpenInTab();
       renderMore();
       resolve(node.chat);
       document.getElementById("header-close").addEventListener("click", () => {

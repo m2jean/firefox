@@ -127,9 +127,7 @@
     <menu id="context_reopenInContainer"
           data-lazy-l10n-id="tab-context-open-in-new-container-tab"
           data-alt-l10n-id="tab-context-open-in-container"
-          hidden="true">
-      <menupopup id="context_reopenInContainerPopupMenu"/>
-    </menu>
+          hidden="true"/>
     <menuitem id="context_selectAllTabs" data-lazy-l10n-id="select-all-tabs"/>
     <menuseparator id="context_tabToolsSeparator"/>
     <menuitem id="context_shareSelectedTabs"
@@ -550,9 +548,7 @@
             selection-type="single"
             node-type="link"
             hide-if-private-browsing="true"
-            hide-if-usercontext-disabled="true">
-      <menupopup id="sidebar-history-context-menu-container-popup"/>
-    </menu>
+            hide-if-usercontext-disabled="true"/>
     <menuitem data-l10n-id="sidebar-context-menu-open-in-window"
               id="sidebar-history-context-open-in-window"/>
     <menuitem data-l10n-id="sidebar-context-menu-open-in-private-window"
@@ -591,9 +587,7 @@
             selection-type="single"
             node-type="link"
             hide-if-private-browsing="true"
-            hide-if-usercontext-disabled="true">
-      <menupopup id="sidebar-synced-tabs-context-menu-container-popup"/>
-    </menu>
+            hide-if-usercontext-disabled="true"/>
     <menuitem data-l10n-id="sidebar-context-menu-open-in-window"
               id="sidebar-synced-tabs-context-open-in-window"/>
     <menuitem data-l10n-id="sidebar-context-menu-open-in-private-window"
@@ -654,9 +648,7 @@
     <menu id="sidebar-bookmarks-context-open-in-container-tab"
             data-l10n-id="sidebar-context-menu-open-in-container-tab"
             hide-if-private-browsing="true"
-            hide-if-usercontext-disabled="true">
-      <menupopup id="sidebar-bookmarks-context-container-tab-popup"/>
-    </menu>
+            hide-if-usercontext-disabled="true"/>
     <menuitem data-l10n-id="sidebar-context-menu-open-in-window"
               id="sidebar-bookmarks-context-open-in-window"/>
     <menuitem data-l10n-id="sidebar-context-menu-open-in-private-window"
@@ -797,6 +789,14 @@
               type="checkbox"/>
     <menuseparator id="blockedRedirectSeparator"/>
     <menuseparator id="blockedPopupsSeparator"/>
+  </menupopup>
+
+  <menupopup id="tabVolumeMenu">
+    <!-- Can't really create a popup with an empty element that overlaps with the tab. The popup window is sized to the whole panel so the empty part either won't be counted as part of the popup, or is included as part of the panel so not transparent -->
+    <toolbaritem closemenu="none" style="align-items: center;">
+        <html:input id="tabVolumeControl" type="range" min="0" max="300" value="100" style="width: 100px;"/>
+        <label id="tabVolumeLabel" value="100%" /><!-- Put the label after so its size changing doesn't move the slider -->
+    </toolbaritem>
   </menupopup>
 
   <menupopup id="contentAreaContextMenu"
@@ -1021,9 +1021,7 @@
               id="syncedTabsOpenSelectedInTab" where="tab"/>
     <menu data-lazy-l10n-id="synced-tabs-context-open-in-container-tab"
           id="syncedTabsOpenSelectedInContainerTab"
-          hidden="true">
-      <menupopup id="SyncedTabsOpenSelectedInContainerTabMenu"/>
-    </menu>
+          hidden="true"/>
     <menuitem data-lazy-l10n-id="synced-tabs-context-open-in-window"
               id="syncedTabsOpenSelectedInWindow" where="window"/>
     <menuitem data-lazy-l10n-id="synced-tabs-context-open-in-private-window"

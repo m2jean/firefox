@@ -30,7 +30,7 @@ class AudioSinkWrapper : public MediaSink {
  public:
   AudioSinkWrapper(AbstractThread* aOwnerThread,
                    MediaQueue<AudioData>& aAudioQueue, SinkCreator aFunc,
-                   double aVolume, double aPlaybackRate, bool aPreservesPitch,
+                   double aVolume, double aGain, double aPlaybackRate, bool aPreservesPitch,
                    RefPtr<AudioDeviceInfo> aAudioDevice);
 
   RefPtr<EndedPromise> OnEnded(TrackType aType) override;
@@ -41,6 +41,7 @@ class AudioSinkWrapper : public MediaSink {
   void DropAudioPacketsIfNeeded(const media::TimeUnit& aMediaPosition);
 
   void SetVolume(double aVolume) override;
+  void SetAudioGain(double aGain) override;
   void SetStreamName(const nsAString& aStreamName) override;
   void SetPlaybackRate(double aPlaybackRate) override;
   void SetPreservesPitch(bool aPreservesPitch) override;

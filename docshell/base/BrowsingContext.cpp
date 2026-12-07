@@ -512,6 +512,8 @@ already_AddRefed<BrowsingContext> BrowsingContext::CreateDetached(
   fields.Get<IDX_TopLevelCreatedByWebContent>() =
       aOptions.topLevelCreatedByWebContent;
 
+  fields.Get<IDX_Volume>() = 1.0;
+
   if (parentWC) {
     // XXX(farre): Can/Should we check aParent->IsLoading() here? (Bug
     // 1608448) Check if the parent was itself loading already
@@ -3740,6 +3742,45 @@ void BrowsingContext::DidSet(FieldIndex<IDX_Muted>) {
     }
   });
 }
+
+void BrowsingContext::DidSet(FieldIndex<IDX_Volume>) {
+  MOZ_ASSERT(IsTop(), "Set volume on non top-level context!");
+  USER_ACTIVATION_LOG("Set audio volume %f for %s browsing context 0x%08" PRIx64,
+                      GetVolume(), XRE_IsParentProcess() ? "Parent" : "Child",
+                      Id());
+  PreOrderWalk([&](BrowsingContext* aContext) {
+    nsPIDOMWindowOuter* win = aContext->GetDOMWindow();
+    if (win) {
+      win->RefreshMediaElementsVolume();
+    }
+  });
+}
+/*
+xul.dll!mozilla::MediaDecoder::SetVolume(double aVolume) Line 164
+	at C:\mozilla-build\mozilla-source\mozilla-unified\dom\media\MediaDecoder.cpp(164)
+xul.dll!mozilla::dom::HTMLMediaElement::SetVolumeInternal() Line 3673
+	at C:\mozilla-build\mozilla-source\mozilla-unified\dom\html\HTMLMediaElement.cpp(3673)
+xul.dll!mozilla::dom::HTMLMediaElement::AudioChannelAgentCallback::WindowVolumeChanged(float aVolume, bool aMuted) Line 1607
+	at C:\mozilla-build\mozilla-source\mozilla-unified\dom\html\HTMLMediaElement.cpp(1607)
+xul.dll!mozilla::dom::AudioChannelAgent::WindowVolumeChanged(float aVolume, bool aMuted) Line 229
+	at C:\mozilla-build\mozilla-source\mozilla-unified\dom\audiochannel\AudioChannelAgent.cpp(229)
+[Inline Frame] xul.dll!std::_Func_class<void,mozilla::dom::AudioChannelAgent *>::operator()(mozilla::dom::AudioChannelAgent * _Args) Line 951
+	at C:\Users\n2jea\.mozbuild\vs\VC\Tools\MSVC\14.39.33519\include\functional(951)
+xul.dll!mozilla::dom::AudioChannelService::RefreshAgents(nsPIDOMWindowOuter * aWindow, const std::function<void (mozilla::dom::AudioChannelAgent *)> & aFunc) Line 315
+	at C:\mozilla-build\mozilla-source\mozilla-unified\dom\audiochannel\AudioChannelService.cpp(315)
+xul.dll!mozilla::dom::AudioChannelService::RefreshAgentsVolume(nsPIDOMWindowOuter * aWindow, float aVolume, bool aMuted) Line 322
+	at C:\mozilla-build\mozilla-source\mozilla-unified\dom\audiochannel\AudioChannelService.cpp(322)
+xul.dll!nsPIDOMWindowOuter::RefreshMediaElementsVolume() Line 3044
+	at C:\mozilla-build\mozilla-source\mozilla-unified\dom\base\nsGlobalWindowOuter.cpp(3044)
+[Inline Frame] xul.dll!std::_Func_class<void,mozilla::dom::BrowsingContext *>::operator()(mozilla::dom::BrowsingContext * _Args) Line 951
+	at C:\Users\n2jea\.mozbuild\vs\VC\Tools\MSVC\14.39.33519\include\functional(951)
+xul.dll!mozilla::dom::BrowsingContext::PreOrderWalkVoid(const std::function<void (mozilla::dom::BrowsingContext *)> & aCallback) Line 1286
+	at C:\mozilla-build\mozilla-source\mozilla-unified\docshell\base\BrowsingContext.cpp(1286)
+[Inline Frame] xul.dll!mozilla::dom::BrowsingContext::PreOrderWalk(mozilla::dom::BrowsingContext::DidSet::<lambda_24> && aCallback) Line 583
+	at C:\mozilla-build\mozilla-source\mozilla-unified\obj-x86_64-pc-windows-msvc\dist\include\mozilla\dom\BrowsingContext.h(583)
+xul.dll!mozilla::dom::BrowsingContext::DidSet(std::integral_constant<unsigned long long,14>) Line 2952
+	at C:\mozilla-build\mozilla-source\mozilla-unified\docshell\base\BrowsingContext.cpp(2952)
+*/
 
 void BrowsingContext::DidSet(FieldIndex<IDX_ShouldDelayMediaFromStart>,
                              bool aOldValue) {

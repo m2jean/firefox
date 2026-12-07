@@ -947,6 +947,7 @@ class NotificationEventOp : public ExtendableEventOp,
     }
 
     globalScope->ConsumeWindowInteraction();
+    globalScope->SetNotificationClickUserContext(Nothing());
     mTimer->Cancel();
     mTimer = nullptr;
 
@@ -980,6 +981,17 @@ class NotificationEventOp : public ExtendableEventOp,
     }
 
     aWorkerPrivate->GlobalScope()->AllowWindowInteraction();
+    // Carry the container chosen from Firefox's own notification UI (if any)
+    // for the duration of the window-interaction grant, so a window opened by
+    // the notificationclick handler lands in that container. See
+    // Clients::OpenWindow.
+    if (uint32_t userContextId =
+            mArgs.get_ServiceWorkerNotificationEventOpArgs()
+                .get_ServiceWorkerNotificationClickEventOpArgs()
+                .userContextId()) {
+      aWorkerPrivate->GlobalScope()->SetNotificationClickUserContext(
+          Some(userContextId));
+    }
     timer.swap(mTimer);
 
     // We swap first and then initialize the timer so that even if initializing

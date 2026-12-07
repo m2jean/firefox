@@ -51,6 +51,14 @@ RefPtr<MediaControlService> MediaControlService::GetService() {
 }
 
 /* static */
+bool MediaControlService::CycleActiveMediaController() {
+  MOZ_ASSERT(NS_IsMainThread());
+  RefPtr<MediaControlService> service = gMediaControlService.get();
+  return service && !AppShutdown::IsInOrBeyond(ShutdownPhase::XPCOMShutdown) &&
+         service->mControllerManager->CycleActiveMediaController();
+}
+
+/* static */
 void MediaControlService::GenerateMediaControlKey(const GlobalObject& global,
                                                   MediaControlKey aKey,
                                                   double aSeekTime) {
@@ -212,13 +220,18 @@ void MediaControlService::NotifyControllerPlaybackStateChanged(
   // The controller is not the main controller, but will become a new main
   // controller. As the service can contains multiple controllers and only one
   // controller can be controlled by media control keys. Therefore, when
-  // controller's state becomes `playing`, then we would like to let that
+  // controller's state becomes `paused`, then we would like to let that
   // controller being controlled, rather than other controller which might not
   // be playing at the time.
   if (GetMainController() != aController &&
-      aController->PlaybackState() == MediaSessionPlaybackState::Playing) {
+      aController->PlaybackState() == MediaSessionPlaybackState::Paused) {
     mControllerManager->UpdateMainControllerIfNeeded(aController);
   }
+}
+
+
+void MediaControlService::RequestUpdateMainController() {
+  mControllerManager->UpdateMainControllerIfNeeded();
 }
 
 void MediaControlService::RequestUpdateMainController(
@@ -324,15 +337,27 @@ bool MediaControlService::ControllerManager::RemoveController(
   // list would become the main controller. Or reset the main controller when
   // the list is already empty.
   if (GetMainController() == aController) {
-    UpdateMainControllerInternal(
-        mControllers.isEmpty() ? nullptr : mControllers.getLast());
+    UpdateMainControllerIfNeeded();
   }
   return true;
+}
+
+void MediaControlService::ControllerManager::UpdateMainControllerIfNeeded() {
+  MediaController* mainController = mControllers.getLast();
+  while (mainController != nullptr && !mainController->CanHaveMediaFocus()) {
+    mainController = static_cast<LinkedListControllerPtr>(mainController)->getPrevious();
+  }
+
+  UpdateMainControllerInternal(mainController);
 }
 
 void MediaControlService::ControllerManager::UpdateMainControllerIfNeeded(
     MediaController* aController) {
   MOZ_DIAGNOSTIC_ASSERT(aController);
+
+  if (!aController->CanHaveMediaFocus()) {
+    return;
+  }
 
   if (GetMainController() == aController) {
     LOG_MAINCONTROLLER("This controller is alreay the main controller");
@@ -350,6 +375,56 @@ void MediaControlService::ControllerManager::UpdateMainControllerIfNeeded(
   }
   ReorderGivenController(aController, InsertOptions::eInsertAsMainController);
   UpdateMainControllerInternal(aController);
+}
+
+bool MediaControlService::ControllerManager::CycleActiveMediaController() {
+  auto* main = GetMainController();
+  if (!main) {
+    return false;
+  }
+
+  enum class Priority { Normal, Fullscreen, PictureInPicture };
+  auto priority = [](const MediaController* aController) {
+    if (aController->IsInPictureInPictureMode()) {
+      return Priority::PictureInPicture;
+    }
+    return aController->IsBeingUsedInPIPModeOrFullscreen()
+               ? Priority::Fullscreen
+               : Priority::Normal;
+  };
+
+  const auto mainPriority = priority(main);
+  auto nextPriority =
+      main->CanHaveMediaFocus() ? mainPriority : Priority::Normal;
+  MediaController* next = nullptr;
+  LinkedListControllerPtr oldestPeer = nullptr;
+  for (auto* controller = mControllers.getFirst(); controller;
+       controller = static_cast<LinkedListControllerPtr>(controller)->getNext()) {
+    if (controller == main) {
+      continue;
+    }
+    const auto controllerPriority = priority(controller);
+    if (!oldestPeer && controllerPriority == mainPriority) {
+      oldestPeer = controller;
+    }
+    if (controller->CanHaveMediaFocus() && controllerPriority >= nextPriority) {
+      next = controller;
+      nextPriority = controllerPriority;
+    }
+  }
+
+  if (!next) {
+    return false;
+  }
+  // Move the outgoing controller to the bottom of its priority group.
+  if (nextPriority == mainPriority) {
+    MOZ_ASSERT(oldestPeer);
+    static_cast<LinkedListControllerPtr>(main)->remove();
+    oldestPeer->setPrevious(main);
+  }
+  ReorderGivenController(next, InsertOptions::eInsertAsMainController);
+  UpdateMainControllerInternal(next);
+  return true;
 }
 
 void MediaControlService::ControllerManager::ReorderGivenController(
@@ -410,13 +485,15 @@ void MediaControlService::ControllerManager::MainControllerMetadataChanged(
 void MediaControlService::ControllerManager::UpdateMainControllerInternal(
     MediaController* aController) {
   MOZ_ASSERT(NS_IsMainThread());
+
+  MediaController* oldMainController = mMainController;
+  mMainController = aController;
   if (aController) {
     aController->Select();
   }
-  if (mMainController) {
-    mMainController->Unselect();
+  if (oldMainController) {
+    oldMainController->Unselect();
   }
-  mMainController = aController;
 
   if (!mMainController) {
     LOG_MAINCONTROLLER_INFO("Clear main controller");

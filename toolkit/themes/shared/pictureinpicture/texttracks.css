@@ -72,9 +72,9 @@
     transition: none;
   }
 }
-
+/*
 @media screen and (max-width: 319px) {
   #texttracks {
-    display: none;
+      display: none;
   }
-}
+}*/

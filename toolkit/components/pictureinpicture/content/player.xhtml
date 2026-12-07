@@ -40,7 +40,7 @@
       <xul:key id="fullscreenToggleShortcut" data-l10n-id="pictureinpicture-toggle-fullscreen-shortcut" command="View:Fullscreen"/>
     </xul:keyset>
 
-    <div class="player-holder">
+    <div id="holder" class="player-holder">
       <xul:browser type="content" primary="true" remote="true" remoteType="web" id="browser" tabindex="-1" messagemanagergroup="pip-player"></xul:browser>
     </div>
     <div id="controls" dir="ltr">
@@ -65,12 +65,13 @@
     <div id="controls-bottom">
       <div class="controls-bottom-upper">
           <div class="scrubber-no-drag">
-            <input id="scrubber" class="control-item" min="0" max="1" step=".001" type="range" hidden="true"/>
+            <input id="scrubber" class="control-item" min="0" max="1" step=".001" type="range" hidden="true" disabled="true"/>
           </div>
       </div>
       <div class="controls-bottom-lower">
-        <div class="start-controls">
-          <div id="timestamp" class="control-item" hidden="true"></div>
+        <div class="start-controls control-item" id="timestamp">
+          <div id="currentTime" hidden="true"></div>
+          <div id="duration" hidden="true"></div>
         </div>
         <div class="center-controls">
           <button id="seekBackward" class="control-item control-button tooltip-over-controls center-tooltip" hidden="true" data-l10n-id="pictureinpicture-seekbackward-btn" data-l10n-attrs="tooltip"></button>
@@ -79,8 +80,10 @@
           <button id="seekForward" class="control-item control-button tooltip-over-controls center-tooltip" hidden="true" data-l10n-id="pictureinpicture-seekforward-btn" data-l10n-attrs="tooltip"></button>
         </div>
         <div class="end-controls">
-          <button id="audio" class="control-item control-button tooltip-over-controls center-tooltip" hidden="true" data-l10n-attrs="tooltip"/>
-          <input id="audio-scrubber" class="control-item" min="0" max="1" step=".001" type="range" hidden="true"/>
+          <div id="audio-hover" >
+            <button id="audio" class="control-item control-button tooltip-left-controls" hidden="true" data-l10n-attrs="tooltip" />
+            <input id="audio-scrubber" min="0" max="1" step=".001" type="range" orient="vertical" hidden="true"/>
+          </div>
           <button id="playbackRate" class="control-item control-button tooltip-over-controls center-tooltip" hidden="true" data-l10n-id="pictureinpicture-playback-rate-btn" data-l10n-attrs="tooltip"></button>
           <div id="playbackRateSettings" class="hide panel">
             <fieldset class="panel-controls-box">

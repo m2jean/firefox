@@ -24,7 +24,7 @@ using media::TimeUnit;
 
 AudioSinkWrapper::AudioSinkWrapper(AbstractThread* aOwnerThread,
                                    MediaQueue<AudioData>& aAudioQueue,
-                                   SinkCreator aFunc, double aVolume,
+                                   SinkCreator aFunc, double aVolume, double aGain,
                                    double aPlaybackRate, bool aPreservesPitch,
                                    RefPtr<AudioDeviceInfo> aAudioDevice)
     : mOwnerThread(aOwnerThread),
@@ -32,7 +32,7 @@ AudioSinkWrapper::AudioSinkWrapper(AbstractThread* aOwnerThread,
       mSinkCreator(std::move(aFunc)),
       mReuseStreamOnSeek(StaticPrefs::media_audio_reuse_stream_on_seek()),
       mAudioDevice(std::move(aAudioDevice)),
-      mParams(aVolume, aPlaybackRate, aPreservesPitch),
+      mParams(aVolume, aGain, aPlaybackRate, aPreservesPitch),
       mAudioQueue(aAudioQueue),
       mRetrySinkTime(TimeStamp::Now()) {
   MOZ_ASSERT(mAsyncInitTaskQueue);
@@ -313,6 +313,16 @@ void AudioSinkWrapper::SetVolume(double aVolume) {
 
   if (mAudioSink) {
     mAudioSink->SetVolume(aVolume);
+  }
+}
+
+void AudioSinkWrapper::SetAudioGain(double aGain) {
+  AssertOwnerThread();
+
+  // Need to store the volume in the config, or else will be lost when resumed or seeked
+  mParams.mGain = aGain;
+  if (mAudioSink) {
+    mAudioSink->SetGain(aGain);
   }
 }
 

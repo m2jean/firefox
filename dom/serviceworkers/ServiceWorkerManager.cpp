@@ -1218,7 +1218,8 @@ ServiceWorkerManager::SendPushSubscriptionChangeEvent(
 NS_IMETHODIMP
 ServiceWorkerManager::SendNotificationClickEvent(
     const nsACString& aOriginSuffix, const nsAString& aScope,
-    const IPCNotification& aNotification, const nsAString& aAction) {
+    const IPCNotification& aNotification, const nsAString& aAction,
+    uint32_t aUserContextId) {
   OriginAttributes attrs;
   if (!attrs.PopulateFromSuffix(aOriginSuffix)) {
     return NS_ERROR_INVALID_ARG;
@@ -1232,7 +1233,8 @@ ServiceWorkerManager::SendNotificationClickEvent(
 
   ServiceWorkerPrivate* workerPrivate = info->WorkerPrivate();
 
-  return workerPrivate->SendNotificationClickEvent(aNotification, aAction);
+  return workerPrivate->SendNotificationClickEvent(aNotification, aAction,
+                                                   aUserContextId);
 }
 
 NS_IMETHODIMP

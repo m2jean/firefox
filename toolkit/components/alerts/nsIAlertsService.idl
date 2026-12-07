@@ -254,7 +254,7 @@ interface nsIAlertNotification : nsISupports
   nsIAlertAction getAction(in AString aName);
 };
 
-[scriptable, uuid(4b7c7108-0052-4117-881a-eab196d6bf8f)]
+[scriptable, uuid(66d86b02-fe27-4f4a-93b8-e423f6ba5375)]
 interface nsIAlertCallbacks : nsISupports
 {
   // Called when the alert is shown.
@@ -277,6 +277,12 @@ interface nsIAlertCallbacks : nsISupports
   // @param aState The state of the application before the alert was clicked.
   void onAlertClick([optional] in nsIAlertAction aAction,
                     [optional] in nsIAlertCallbacks_ApplicationState aState);
+
+  // Called when the user requested to open the alert's origin in a specific
+  // container tab, from the alert's settings menu.
+  //
+  // @param aUserContextId The userContextId of the chosen container.
+  void onAlertClickWithContainer(in unsigned long aUserContextId);
 
   // Called when the alert is dismissed from the foreground and entered the
   // notification center.

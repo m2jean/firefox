@@ -61,6 +61,11 @@ class AlertCaptureCallbacks final : public nsIAlertCallbacks {
     return mCallbacks ? mCallbacks->OnAlertClick(aAction, aState) : NS_OK;
   }
 
+  NS_IMETHOD OnAlertClickWithContainer(uint32_t aUserContextId) override {
+    return mCallbacks ? mCallbacks->OnAlertClickWithContainer(aUserContextId)
+                      : NS_OK;
+  }
+
   NS_IMETHOD OnAlertDismissedFromForeground() override {
     return mCallbacks ? mCallbacks->OnAlertDismissedFromForeground() : NS_OK;
   }
@@ -219,6 +224,10 @@ class AlertObserverToCallbacks : public nsIAlertCallbacks {
   NS_IMETHOD OnAlertClick(nsIAlertAction* aAction,
                           nsIAlertCallbacks::ApplicationState aState) override {
     return mObserver->Observe(aAction, "alertclickcallback", mCookie.get());
+  }
+
+  NS_IMETHOD OnAlertClickWithContainer(uint32_t aUserContextId) override {
+    return NS_ERROR_NOT_IMPLEMENTED;
   }
 
   NS_IMETHOD OnAlertDismissedFromForeground() override { return NS_OK; }

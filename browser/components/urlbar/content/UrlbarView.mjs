@@ -34,9 +34,6 @@ const RESULT_MENU_COMMANDS = {
   TOGGLE_KEYBOARD_ACCESSIBLE: "toggle-keyboard-accessible",
 };
 
-// The entry point the container menu items report to telemetry.
-const CONTAINER_SOURCE = "urlbar_result_context_menu";
-
 const getBoundsWithoutFlushing = UrlbarShared.getBoundsWithoutFlushing;
 
 // Used to get a unique id to use for row elements, it wraps at 9999, that
@@ -4300,12 +4297,6 @@ export class UrlbarView {
     ) {
       commands.push({
         openIn: "container-tab",
-        submenu: true,
-        l10n: {
-          id: isSearch
-            ? "urlbar-view-context-menu-search-in-container-tab"
-            : "urlbar-view-context-menu-open-in-container-tab2",
-        },
       });
     }
     commands.push(
@@ -4475,6 +4466,10 @@ export class UrlbarView {
         panel.appendChild(document.createElement("hr"));
         continue;
       }
+      if (data.openIn == "container-tab") {
+        await this.#appendContainerItems(panel);
+        continue;
+      }
       let menuitem = /** @type {PanelItem} */ (
         document.createElement("panel-item")
       );
@@ -4514,18 +4509,16 @@ export class UrlbarView {
   }
 
   /**
-   * Fills the submenu of the command that opens a result in a container tab
-   * with the containers, along with the items that add and manage them.
+   * Appends top-level container items to the result menu.
    *
    * @param {PanelList} panel
-   *   The submenu to fill.
+   *   The menu to append container items to.
    */
-  async #populateContainerSubmenu(panel) {
+  async #appendContainerItems(panel) {
     let containers = await UrlbarContentUtils.getContainers();
-
-    panel.textContent = "";
     for (let container of containers) {
       let menuitem = document.createElement("panel-item");
+      menuitem.classList.add("urlbarView-result-menuitem");
       menuitem.dataset.usercontextid = String(container.userContextId);
       menuitem.textContent = container.name;
       menuitem.style.setProperty(
@@ -4535,44 +4528,6 @@ export class UrlbarView {
       menuitem.style.setProperty("--panel-item-fill", container.colorCode);
       panel.appendChild(menuitem);
     }
-
-    panel.appendChild(document.createElement("hr"));
-    panel.appendChild(
-      this.#createContainerMenuItem(
-        "user-context-add-container2-panel-item",
-        () =>
-          this.controller.parentController.openContainerCreationPanel(
-            CONTAINER_SOURCE
-          )
-      )
-    );
-    panel.appendChild(
-      this.#createContainerMenuItem(
-        "user-context-manage-containers2-panel-item",
-        () =>
-          this.controller.parentController.openPreferences("paneContainers", {
-            urlParams: { entrypoint: CONTAINER_SOURCE },
-          })
-      )
-    );
-  }
-
-  /**
-   * Builds one of the container submenu's items that don't pick the result.
-   *
-   * @param {string} l10nId
-   *   The l10n id of the item's label.
-   * @param {Function} onPick
-   *   Called when the item is picked.
-   * @returns {Element}
-   *   The menu item.
-   */
-  #createContainerMenuItem(l10nId, onPick) {
-    let menuitem = document.createElement("panel-item");
-    document.l10n.setAttributes(menuitem, l10nId);
-    menuitem.toggleAttribute("no-icon", true);
-    menuitem.addEventListener("click", onPick);
-    return menuitem;
   }
 
   // Event handlers below.
@@ -4918,8 +4873,6 @@ export class UrlbarView {
       }
 
       this.#populateResultMenu({ commands });
-    } else if (event.target.dataset.openIn == "container-tab") {
-      this.#populateContainerSubmenu(event.target.submenuPanel);
     }
   }
 

@@ -49,6 +49,14 @@ NS_IMETHODIMP nsXULAlertCallbacks::OnAlertClick(
   return mCallbacks->OnAlertClick(aAction, aState);
 }
 
+NS_IMETHODIMP nsXULAlertCallbacks::OnAlertClickWithContainer(
+    uint32_t aUserContextId) {
+  if (!mCallbacks) {
+    return NS_OK;
+  }
+  return mCallbacks->OnAlertClickWithContainer(aUserContextId);
+}
+
 NS_IMETHODIMP nsXULAlertCallbacks::OnAlertDismissedFromForeground() {
   return NS_OK;
 }
@@ -345,6 +353,19 @@ nsresult nsXULAlerts::ShowAlertImpl(nsIAlertNotification* aAlert,
   NS_ENSURE_TRUE(scriptableAlertSource, NS_ERROR_FAILURE);
   scriptableAlertSource->SetData(source);
   rv = argsArray->AppendElement(scriptableAlertSource);
+  NS_ENSURE_SUCCESS(rv, rv);
+
+  // Whether the alert UI should offer to open the origin in a container tab.
+  // Only actionable (web) notifications outside of private browsing qualify.
+  bool actionable;
+  rv = aAlert->GetActionable(&actionable);
+  NS_ENSURE_SUCCESS(rv, rv);
+
+  nsCOMPtr<nsISupportsPRBool> scriptableOfferContainers(
+      do_CreateInstance(NS_SUPPORTS_PRBOOL_CONTRACTID));
+  NS_ENSURE_TRUE(scriptableOfferContainers, NS_ERROR_FAILURE);
+  scriptableOfferContainers->SetData(actionable && !inPrivateBrowsing);
+  rv = argsArray->AppendElement(scriptableOfferContainers);
   NS_ENSURE_SUCCESS(rv, rv);
 
   nsCOMPtr<mozIDOMWindowProxy> newWindow;

@@ -28,16 +28,6 @@ document.addEventListener(
         }
       }
     });
-
-    const containerPopup = document.getElementById(
-      "placesContext_open_newcontainertab_popup"
-    );
-    containerPopup.addEventListener("command", event =>
-      PlacesUIUtils.openInContainerTab(event)
-    );
-    containerPopup.addEventListener("popupshowing", event =>
-      PlacesUIUtils.createContainerTabMenu(event)
-    );
   },
   { once: true }
 );

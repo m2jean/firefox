@@ -107,14 +107,6 @@ window.addEventListener("load", () => {
         Glean.browserUiInteraction.sidebarBookmarks[label].add(1);
       }
     });
-
-  document
-    .getElementById("placesContext_open_newcontainertab_popup")
-    .addEventListener("command", () => {
-      Glean.browserUiInteraction.sidebarBookmarks.open_in_new_container_tab.add(
-        1
-      );
-    });
 });
 
 /**

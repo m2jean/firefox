@@ -461,6 +461,15 @@ export class SidebarBookmarks extends SidebarPage {
         ? "places-edit-folder2"
         : "sidebar-bookmarks-context-menu-edit-bookmark"
     );
+    this.#flattenContainerMenu();
+  }
+
+  #flattenContainerMenu() {
+    this.topWindow.flattenContainerSubmenu?.(
+      this._contextMenu.querySelector(
+        "#sidebar-bookmarks-context-open-in-container-tab"
+      )
+    );
   }
 
   #configureSmartFolderContextMenu(node) {
@@ -530,6 +539,7 @@ export class SidebarBookmarks extends SidebarPage {
     addBookmark.hidden = true;
     addFolder.hidden = true;
     addSeparator.hidden = true;
+    this.#flattenContainerMenu();
   }
 
   #configureMultiSelectContextMenu(selectedItems) {
@@ -590,6 +600,7 @@ export class SidebarBookmarks extends SidebarPage {
 
     sepEditCopy.hidden = true;
     copyLink.hidden = true;
+    this.#flattenContainerMenu();
   }
 
   #findSeparatorElement(e) {
