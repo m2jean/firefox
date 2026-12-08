@@ -32,6 +32,8 @@ class MediaControlService final : public nsIObserver {
 
   static RefPtr<MediaControlService> GetService();
 
+  static bool CycleActiveMediaController();
+
   // Currently these following static methods are only being used in testing.
   static void GenerateMediaControlKey(const GlobalObject& global,
                                       MediaControlKey aKey, double aSeekTime);
@@ -110,6 +112,7 @@ class MediaControlService final : public nsIObserver {
     bool AddController(MediaController* aController);
     bool RemoveController(MediaController* aController);
     void UpdateMainControllerIfNeeded(MediaController* aController);
+    bool CycleActiveMediaController();
 
     void Shutdown();
 

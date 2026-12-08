@@ -18,6 +18,7 @@
 #  include "mozilla/Maybe.h"
 #  include "mozilla/ScopeExit.h"
 #  include "mozilla/WidgetUtils.h"
+#  include "mozilla/dom/MediaControlService.h"
 #  include "mozilla/dom/MediaControlUtils.h"
 #  include "mozilla/media/MediaUtils.h"
 #  include "nsMimeTypes.h"
@@ -71,8 +72,6 @@ static inline Maybe<mozilla::dom::MediaControlKey> TranslateKeycode(
       return Some(mozilla::dom::MediaControlKey::Pause);
     case SystemMediaTransportControlsButton_Next:
       return Some(mozilla::dom::MediaControlKey::Nexttrack);
-    case SystemMediaTransportControlsButton_Previous:
-      return Some(mozilla::dom::MediaControlKey::Previoustrack);
     case SystemMediaTransportControlsButton_Stop:
       return Some(mozilla::dom::MediaControlKey::Stop);
     case SystemMediaTransportControlsButton_FastForward:
@@ -150,6 +149,10 @@ bool WindowsSMTCProvider::Open() {
   if (!UpdateButtons()) {
     LOG("Failed to initialize the buttons");
     return false;
+  }
+
+  if (HRESULT hr = mControls->put_IsPreviousEnabled(true); FAILED(hr)) {
+    LOG("Failed to enable the Previous button (hr=%lx)", hr);
   }
 
   if (!EnableControl(true)) {
@@ -294,6 +297,20 @@ bool WindowsSMTCProvider::RegisterEvents() {
           return S_OK;  // Propagating the error probably wouldn't help.
         }
 
+        if (btn == SystemMediaTransportControlsButton_Previous) {
+          nsresult rv = NS_DispatchToMainThread(NS_NewRunnableFunction(
+              "WindowsSMTCProvider::CycleController", [self] {
+                if (self->IsOpened()) {
+                  (void)dom::MediaControlService::CycleActiveMediaController();
+                }
+              }));
+          if (NS_FAILED(rv)) {
+            LOG("Failed to dispatch Previous to the main thread (rv=%x)",
+                static_cast<unsigned>(rv));
+          }
+          return S_OK;
+        }
+
         Maybe<mozilla::dom::MediaControlKey> keyCode = TranslateKeycode(btn);
         if (keyCode.isSome() && IsOpened()) {
           OnButtonPressed(keyCode.value());
@@ -374,7 +391,6 @@ bool WindowsSMTCProvider::UpdateButtons() {
   static const mozilla::dom::MediaControlKey kKeys[] = {
       mozilla::dom::MediaControlKey::Play,
       mozilla::dom::MediaControlKey::Pause,
-      mozilla::dom::MediaControlKey::Previoustrack,
       mozilla::dom::MediaControlKey::Nexttrack,
       mozilla::dom::MediaControlKey::Stop,
       mozilla::dom::MediaControlKey::Seekto};
@@ -404,8 +420,6 @@ bool WindowsSMTCProvider::EnableKey(mozilla::dom::MediaControlKey aKey,
       return SUCCEEDED(mControls->put_IsPlayEnabled(aEnable));
     case mozilla::dom::MediaControlKey::Pause:
       return SUCCEEDED(mControls->put_IsPauseEnabled(aEnable));
-    case mozilla::dom::MediaControlKey::Previoustrack:
-      return SUCCEEDED(mControls->put_IsPreviousEnabled(aEnable));
     case mozilla::dom::MediaControlKey::Nexttrack:
       return SUCCEEDED(mControls->put_IsNextEnabled(aEnable));
     case mozilla::dom::MediaControlKey::Stop:

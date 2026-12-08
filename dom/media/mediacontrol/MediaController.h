@@ -168,6 +168,7 @@ class MediaController final : public DOMEventTargetHelper,
 
   CopyableTArray<MediaControlKey> GetSupportedMediaKeys() const;
 
+  bool IsInPictureInPictureMode() const { return mIsInPictureInPictureMode; }
   bool IsBeingUsedInPIPModeOrFullscreen() const;
 
   // These methods are used to select/unselect the media controller as a main
