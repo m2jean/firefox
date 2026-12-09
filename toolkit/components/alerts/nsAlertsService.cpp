@@ -173,8 +173,18 @@ bool nsAlertsService::ShouldShowAlert() {
   if (!xpc::IsInAutomation()) {
     QUERY_USER_NOTIFICATION_STATE qstate;
     if (SUCCEEDED(SHQueryUserNotificationState(&qstate))) {
-      if (qstate != QUNS_ACCEPTS_NOTIFICATIONS) {
-        result = false;
+      switch (qstate) {
+        case QUNS_ACCEPTS_NOTIFICATIONS:
+          break;
+        case QUNS_BUSY:
+        case QUNS_RUNNING_D3D_FULL_SCREEN:
+          if (StaticPrefs::alerts_suppressWhenFullscreen()) {
+            result = false;
+          }
+          break;
+        default:
+          result = false;
+          break;
       }
     }
   }

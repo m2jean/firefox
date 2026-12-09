@@ -346,6 +346,13 @@
   type: bool
   value: true
   mirror: never
+
+ # Whether built-in notifications should be suppressed when a full-screen
+ # application is running.
+- name: alerts.suppressWhenFullscreen
+  type: bool
+  value: true
+  mirror: always
 #endif
 
 #ifdef ANDROID
